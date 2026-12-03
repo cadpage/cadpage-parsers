@@ -1974,6 +1974,7 @@ public class Active911ParserTable {
       "US/NJ/JeffersonPolice",            "NJMorrisCountyB",
       "US/NJ/JeffersonTwpFC",             "NJMorrisCountyB",
       "US/NJ/LakehurstVFC",               "NJOceanCountyB",
+      "US/NJ/Lakewood",                   "NJOceanCountyB",
       "US/NJ/LakewoodFD",                 "NJOceanCountyB",
       "US/NJ/LawrenceTWPEMS",             "NJCumberlandCountyA",
       "US/NJ/LifeCommCad",                "NJMercerCountyA",
