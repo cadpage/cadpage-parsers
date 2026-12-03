@@ -11,7 +11,12 @@ public class LACaddoParishParser extends FieldProgramParser {
 
   public LACaddoParishParser() {
     super(CITY_CODES, "CADDO PARISH", "LA",
-          "EV:ID! Location:ADDR/S? TYPE_CODE:CODE_CALL! CLNAME:NAME TIME:TIME! Comments:INFO! CALLER_ADDR:SKIP EID:ID/L UNITS:UNIT END");
+          "EV:ID! Location:ADDR/S? ( TYPE_CODE:CODE_CALL! CLNAME:NAME TIME:TIME! Comments:INFO! CALLER_ADDR:SKIP EID:ID/L UNITS:UNIT " +
+                                  "| XSTREET1:X! XSTREET2:X! LAT:GPS1! LONG:GPS2! TYPE_CODE:CALL! PRIORITY:PRI? TIME:TIME! UNITS:UNIT! " +
+                                      "CALL_SOURCE:SKIP! CALLER_NAME:NAME! CALLER_NUMBER:PHONE! CALLER_ADDR:SKIP! COMMENTS:INFO! " +
+                                  ") END");
+
+
   }
 
   @Override
@@ -22,7 +27,12 @@ public class LACaddoParishParser extends FieldProgramParser {
   @Override
   protected boolean parseMsg(String subject, String body, Data data) {
     if (subject.isEmpty()) return false;
-    data.strSource = stripFieldEnd(subject, " Incident Notification");
+    if (!subject.equals("Active911 Update")) {
+      data.strSource = stripFieldEnd(subject, " Incident Notification");
+    }
+    body = stripFieldStart(body, "\"");
+    body = stripFieldEnd(body, "\"");
+    body = body.replace("\n", "");
     body = body.replace("EID:", " EID:");
     return super.parseMsg(body, data);
   }
@@ -44,6 +54,8 @@ public class LACaddoParishParser extends FieldProgramParser {
   private class MyAddressField extends AddressField {
     @Override
     public void parse(String field, Data data) {
+      int pt = field.indexOf(": alias");
+      if (pt >= 0) field = field.substring(0,pt).trim();
       Parser p = new Parser(field);
       super.parse(p.get(": @"), data);
       data.strPlace = p.get();
