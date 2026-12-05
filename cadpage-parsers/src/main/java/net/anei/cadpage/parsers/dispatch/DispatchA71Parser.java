@@ -59,6 +59,7 @@ public class DispatchA71Parser extends FieldProgramParser {
     if (name.equals("DATE")) return new DateField("\\d\\d?/\\d\\d?/\\d{2}(?:\\d{2})?|", true);
     if (name.equals("TIME")) return new BaseTimeField();
     if (name.equals("MAP")) return new BaseMapField();
+    if (name.equals("UNIT")) return new BaseUnitField();
     if (name.equals("INFO")) return new BaseInfoField();
     return super.getField(name);
   }
@@ -183,6 +184,8 @@ public class DispatchA71Parser extends FieldProgramParser {
   private class BaseCrossField extends CrossField {
     @Override
     public void parse(String field, Data data) {
+      field = field.replace("*", "").trim();
+      field = field.replace('@', '/');
       field = stripFieldEnd(field, "/");
       field = stripFieldStart(field, "/");
       super.parse(field, data);
@@ -194,6 +197,14 @@ public class DispatchA71Parser extends FieldProgramParser {
     public void parse(String field, Data data) {
       if (foundInfo) abort();
       if (field.equals("Unknown")) return;
+      super.parse(field, data);
+    }
+  }
+
+  private class BaseUnitField extends UnitField {
+    @Override
+    public void parse(String field, Data data) {
+      field = stripFieldEnd(field, ",");
       super.parse(field, data);
     }
   }
