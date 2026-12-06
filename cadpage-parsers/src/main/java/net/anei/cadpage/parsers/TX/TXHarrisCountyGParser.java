@@ -30,15 +30,20 @@ public class TXHarrisCountyGParser extends FieldProgramParser {
     return "messaging@iamresponding.com,@dispatches.iamresponding.com";
   }
 
-  private static final Pattern INFO_BRK_PTN = Pattern.compile(" +NOTES::?(?:[A-Z]+- *\\d+: *)?");
+  private static final Pattern EXTRA_BRK_PTN = Pattern.compile("(ADDR:[^,;\n]+)\n([A-Z ]+,)");
+  private static final Pattern INFO_BRK_PTN = Pattern.compile("\\s+NOTES::?(?:[A-Z]+- *\\d+: *)?");
   private static final Pattern DELIM = Pattern.compile("[;\n]");
+  private static final Pattern INFO_BRK_PTN2 = Pattern.compile("\\s*\n\\s*");
 
   @Override
   protected boolean parseMsg(String body, Data data) {
+    body = body.replace("\\\n", "\n");
+    body = EXTRA_BRK_PTN.matcher(body).replaceFirst("$1 $2");
     String[] parts = INFO_BRK_PTN.split(body);
     if (!parseFields(DELIM.split(parts[0].replace("-LA PORTE", " LA PORTE")), data)) return false;
     for (int jj = 1; jj < parts.length; jj++) {
       String fld = parts[jj];
+      fld = INFO_BRK_PTN2.matcher(fld).replaceAll("\n").trim();
       data.strSupp = append(data.strSupp, "\n", fld);
     }
     return true;
@@ -55,7 +60,7 @@ public class TXHarrisCountyGParser extends FieldProgramParser {
     if (name.equals("INFO")) return new MyInfoField();
     return super.getField(name);
   }
-  
+
   private static final Pattern UNIT_PTN = Pattern.compile("Call Sign: *(\\S+)");
 
   private class MyUnitField extends UnitField {
@@ -80,7 +85,10 @@ public class TXHarrisCountyGParser extends FieldProgramParser {
     public void parse(String field, Data data) {
       Matcher match = INFO_HDR_PTN.matcher(field);
       if (match.lookingAt()) field = field.substring(match.end());
-      super.parse(field, data);
+      for (String line : field.split("\n")) {
+        line = line.trim();
+        super.parse(line, data);
+      }
     }
   }
 
@@ -93,7 +101,7 @@ public class TXHarrisCountyGParser extends FieldProgramParser {
   private static final Properties MISSPELLED_CITIES = buildCodeTable(new String[] {
       "BAYCLIFF",   "BACLIFF"
   });
-  
+
   private static final Properties GPS_LOOKUP_TABLE = buildCodeTable(new String[] {
       "2805 OAK PARK DR",                     "+29.464610,-95.052580"
   });
