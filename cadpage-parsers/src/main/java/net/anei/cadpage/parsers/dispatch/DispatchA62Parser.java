@@ -13,50 +13,7 @@ public class DispatchA62Parser extends FieldProgramParser {
           "CALLTYPE:CALL! INCIDENT:ID! COMMONNAME:PLACE! HOUSE:ADDR1! STREET:ADDR2! APT/CROSSSTREET:APT! CITY:CITY! STATE:ST! ZIP:SKIP! CALLER:NAME! CALLBACK#:PHONE! EXT:EMPTY! NARRATIVE:INFO! INFO/CS+ CADNOTES:INFO/N! INFO/CS+");
   }
 
-  private static final Pattern MASTER1 = Pattern.compile("([ A-Z]+) (\\d{4}-\\d{6})\n([^\n]*)\n(?:Caller: *(.*)\n)?(?:Callback #: *(.*)\n)?(.*)", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
-  private static final Pattern ST_ZIP_PTN = Pattern.compile("(.*), *([A-Z]{2})(?: +\\d{5})?");
-  private static final Pattern ADDR_APT_PTN = Pattern.compile("(.*), *(?:APT|ROOM|LOT|) *(\\S*)", Pattern.CASE_INSENSITIVE);
-
-  @Override
   protected boolean parseMsg(String body, Data data) {
-    Matcher match = MASTER1.matcher(body);
-    if (match.matches()) {
-      setFieldList("CALL ID PLACE ADDR APT CITY ST NAME PHONE INFO");
-      data.strCall = match.group(1).trim();
-      data.strCallId = match.group(2);
-      String addr = match.group(3).trim();
-      data.strName = getOptGroup(match.group(4));
-      data.strPhone = getOptGroup(match.group(5));
-      data.strSupp = match.group(6).trim();
-
-      match = ST_ZIP_PTN.matcher(addr);
-      if (match.matches()) {
-        addr = match.group(1).trim();
-        data.strState = match.group(2);
-      }
-      int pt = addr.lastIndexOf(',');
-      if (pt < 0) return false;
-      data.strCity = addr.substring(pt+1).trim();
-      addr = addr.substring(0,pt).trim();
-
-      String apt = "";
-      match = ADDR_APT_PTN.matcher(addr);
-      if (match.matches()) {
-        addr = match.group(1).trim();
-        apt = match.group(2);
-      }
-
-      pt = addr.lastIndexOf(',');
-      if (pt >= 0) {
-        data.strPlace = addr.substring(0,pt).trim();
-        addr = addr.substring(pt+1).trim();
-      }
-
-      parseAddress(addr, data);
-      data.strApt = append(data.strApt, "-", apt);
-      return false;
-    }
-
     return parseFields(body.split(","), data);
   }
 
