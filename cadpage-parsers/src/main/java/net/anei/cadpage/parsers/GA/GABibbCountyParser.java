@@ -8,7 +8,7 @@ public class GABibbCountyParser extends DispatchProQAParser {
 
   public GABibbCountyParser() {
     super("BIBB COUNTY", "GA",
-          "ID! CALL! CALL/L+? PRI! PLACE/L+? ADDR/Z EMPTY APT CITY SKIP DEST_ADDR DEST_CITY! DEST_APT? INFO/L+", true);
+          "ID! CALL! CALL/L+? PRI! PLACE/L+? ADDR/Z EMPTY APT PLACE? CITY ZIP DEST_ADDR DEST_CITY! DEST_APT? INFO/L+", true);
   }
 
   @Override

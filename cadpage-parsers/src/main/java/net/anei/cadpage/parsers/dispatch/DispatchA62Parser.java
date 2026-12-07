@@ -7,16 +7,16 @@ import net.anei.cadpage.parsers.FieldProgramParser;
 import net.anei.cadpage.parsers.MsgInfo.Data;
 
 public class DispatchA62Parser extends FieldProgramParser {
-  
+
   public DispatchA62Parser(String defCity, String defState) {
-    super(defCity, defState, 
+    super(defCity, defState,
           "CALLTYPE:CALL! INCIDENT:ID! COMMONNAME:PLACE! HOUSE:ADDR1! STREET:ADDR2! APT/CROSSSTREET:APT! CITY:CITY! STATE:ST! ZIP:SKIP! CALLER:NAME! CALLBACK#:PHONE! EXT:EMPTY! NARRATIVE:INFO! INFO/CS+ CADNOTES:INFO/N! INFO/CS+");
   }
-  
+
   private static final Pattern MASTER1 = Pattern.compile("([ A-Z]+) (\\d{4}-\\d{6})\n([^\n]*)\n(?:Caller: *(.*)\n)?(?:Callback #: *(.*)\n)?(.*)", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern ST_ZIP_PTN = Pattern.compile("(.*), *([A-Z]{2})(?: +\\d{5})?");
   private static final Pattern ADDR_APT_PTN = Pattern.compile("(.*), *(?:APT|ROOM|LOT|) *(\\S*)", Pattern.CASE_INSENSITIVE);
-  
+
   @Override
   protected boolean parseMsg(String body, Data data) {
     Matcher match = MASTER1.matcher(body);
@@ -28,7 +28,7 @@ public class DispatchA62Parser extends FieldProgramParser {
       data.strName = getOptGroup(match.group(4));
       data.strPhone = getOptGroup(match.group(5));
       data.strSupp = match.group(6).trim();
-      
+
       match = ST_ZIP_PTN.matcher(addr);
       if (match.matches()) {
         addr = match.group(1).trim();
@@ -38,28 +38,28 @@ public class DispatchA62Parser extends FieldProgramParser {
       if (pt < 0) return false;
       data.strCity = addr.substring(pt+1).trim();
       addr = addr.substring(0,pt).trim();
-      
+
       String apt = "";
       match = ADDR_APT_PTN.matcher(addr);
       if (match.matches()) {
         addr = match.group(1).trim();
         apt = match.group(2);
       }
-      
+
       pt = addr.lastIndexOf(',');
       if (pt >= 0) {
         data.strPlace = addr.substring(0,pt).trim();
         addr = addr.substring(pt+1).trim();
       }
-      
+
       parseAddress(addr, data);
       data.strApt = append(data.strApt, "-", apt);
-      return true;
+      return false;
     }
-    
+
     return parseFields(body.split(","), data);
   }
-  
+
   @Override
   public Field getField(String name) {
     if (name.equals("ADDR1")) return new MyAddressField(1);
@@ -67,15 +67,15 @@ public class DispatchA62Parser extends FieldProgramParser {
     if (name.equals("APT")) return new MyAptField();
     return super.getField(name);
   }
-  
+
   private class MyAddressField extends AddressField {
-    
+
     private int type;
-    
+
     public MyAddressField(int type) {
       this.type = type;
     }
-    
+
     @Override
     public void parse(String field, Data data) {
      if (type == 1) {
@@ -88,7 +88,7 @@ public class DispatchA62Parser extends FieldProgramParser {
      }
     }
   }
-  
+
   private static final Pattern APT_PTN = Pattern.compile("\\d+[A-Z]?|(?:APT|LOT|ROOM|RM) *(.*)", Pattern.CASE_INSENSITIVE);
   private class MyAptField extends Field {
     @Override

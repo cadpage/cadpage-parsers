@@ -16,6 +16,7 @@ public class NCDuplinCountyParser extends DispatchSouthernParser {
   public NCDuplinCountyParser() {
     super(CITY_LIST, "DUPLIN COUNTY", "NC",
           DSFLG_OPT_DISP_ID|DSFLG_ADDR|DSFLG_OPT_X|DSFLG_OPT_CODE|DSFLG_OPT_ID|DSFLG_TIME);
+    setupCities(FIX_CITY_TABLE.stringPropertyNames().toArray(new String[0]));
     setupCallList(CALL_LIST);
     removeWords("DRIVE");
   }
@@ -176,9 +177,6 @@ public class NCDuplinCountyParser extends DispatchSouthernParser {
     "GLISSON",
     "ISLAND CREEK",
     "KENANSVILLE",
-    "KENNANSVILLE",  // misspelled
-    "KENASVILLE",    // misspelled
-    "KENANSVL",      // misspelled
     "LIMESTONE",
     "MAGNOLIA",
     "ROCKFISH",
