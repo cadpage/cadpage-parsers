@@ -38,7 +38,7 @@ public class PASchuylkillCountyParser extends FieldProgramParser {
   private static final Pattern REPAGE_PTN = Pattern.compile("REPAGE[ \\.]+");
   private static final Pattern SRC_PTN = Pattern.compile("(.*) - ([A-Z]*[a-z][A-Za-z ]*\\d*|[A-Z][A-Z ]+(?:FIRE|FC|EMS))", Pattern.DOTALL);
   private static final Pattern MISSING_BREAK_PTN = Pattern.compile(" (?=FOR A:|TRUCKS:|TIME:)");
-
+  private static final Pattern TRAIL_ID_PTN = Pattern.compile(" +INC#(\\d+)$");
   @Override
   protected boolean parseMsg(String subject, String body, Data data) {
 
@@ -76,6 +76,13 @@ public class PASchuylkillCountyParser extends FieldProgramParser {
       body = match.group(1).trim();
       data.strSource = match.group(2);
     }
+
+    match = TRAIL_ID_PTN.matcher(body);
+    if (match.find()) {
+      data.strCallId = match.group(1);
+      body = body.substring(0, match.start());
+    }
+
     body = body.replace("FOR \nA:", "FOR A:");
     body = MISSING_BREAK_PTN.matcher(body).replaceAll("\n");
     if (!super.parseFields(body.split("\n"), data)) return false;
@@ -85,7 +92,7 @@ public class PASchuylkillCountyParser extends FieldProgramParser {
 
   @Override
   public String getProgram() {
-    String prog = "PRI " + super.getProgram() + " SRC";
+    String prog = "PRI " + super.getProgram() + " ID SRC";
     if (prog.indexOf("TIME") < 0) prog = "TIME " + prog;
     return prog;
   }
