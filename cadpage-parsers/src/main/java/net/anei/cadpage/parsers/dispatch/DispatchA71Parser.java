@@ -16,7 +16,7 @@ public class DispatchA71Parser extends FieldProgramParser {
          "( ID:ID! FAIL INFO:INFO! " +
          "| CALL:CALL? FAIL CALLS:CALL? FAIL PLACE:PLACE? FAIL ADDR:ADDRCITY? FAIL APT:APT FAIL CITY:CITY? FAIL ZIP:ZIP? FAIL XSTREET:X? FAIL " +
              "( XY:GPS | LAT:GPS1 LONG:GPS2 | LATITUDE:GPS1 LONGITUDE:GPS2 | ) INFO/N+ ( ID:ID INFO/N+ | ) ( AREA:MAP INFO/N+ | ) ( ID:ID INFO/N+ | ) " +
-             "( PLACE:PLACE INFO/N+ | ) ( PRI:PRI INFO/N+ | ) ( DATE:DATE FAIL | ) TIME:TIME? UNIT:UNIT? X:X? INFO/N+ INFO:INFO/N " +
+             "( PLACE:PLACE INFO/N+ | ) ( PRI:PRI INFO/N+ | ) ( DATE:DATE FAIL | ) TIME:TIME? INFO/N+ INFO:INFO/N? " +
          ") INFO/N+");
   }
 
