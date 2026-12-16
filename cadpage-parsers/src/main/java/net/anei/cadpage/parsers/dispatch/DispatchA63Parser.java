@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 import net.anei.cadpage.parsers.FieldProgramParser;
 import net.anei.cadpage.parsers.HtmlDecoder;
 import net.anei.cadpage.parsers.MsgInfo.Data;
+import net.anei.cadpage.parsers.MsgInfo.MsgType;
 
 
 
@@ -37,6 +38,10 @@ public class DispatchA63Parser extends FieldProgramParser {
                                  "| Request#:ID! Report_Date/Time:DATETIME! Reporting_Period:SKIP! Location:ADDR! Notify_Type:SKIP Call#:SKIP Login_User:SKIP " +
                                  ") " +
           "| CFS:CALL! Location:ADDR! Call#:ID! Units_Dispatched:UNIT! Stations_Dispatched:SRC? Report_Date/Time:DATETIME! " +
+          "| Incident_Information%EMPTY! FDID:EMPTY! Incident#:ID! CFSCode:CALL! Alarm:PRI! District:MAP! Receive_Source:SKIP! " +
+                "Address_Information%EMPTY! Location:ADDR! Common_Name:PLACE! CSZ:CITY_ST! Dispatch_Priority:PRI/L! Lat/Long:GPS! " +
+                "Incident_Times%EMPTY! TIMES+ Incident_Comments%EMPTY! INFO2/N+ Incident_Names%EMPTY! Name:NAME! Address:SKIP! CSZ:SKIP! Phone_No:PHONE! Unit_Information%EMPTY! UNIT_TIMES+ " +
+
           "| ID_DATE_TIME CODE_CALL_PRI ADDRCITYST Units:EMPTY! UNIT/C+ " +
           ") Comments:INFO/N+");
 
@@ -55,9 +60,19 @@ public class DispatchA63Parser extends FieldProgramParser {
     }
   }
 
+  private static final Pattern BRK_PTN = Pattern.compile("\\s*\n\\s*");
+
   @Override
   protected boolean parseMsg(String body, Data data) {
-    body = body.replace("\t", "");
+    body = BRK_PTN.matcher(body).replaceAll("\n");
+    body = body.replace("\t", " ").trim();
+    if (body.startsWith("Incident Information\n")) {
+      setBreakChar('>');
+      data.msgType = MsgType.RUN_REPORT;
+    } else {
+      setBreakChar(':');
+    }
+
     if (!body.contains("\n")) {
       return parseNoBreak(body, data);
     } else {
@@ -123,9 +138,14 @@ public class DispatchA63Parser extends FieldProgramParser {
     if (name.equals("UNIT")) return new BaseUnitField();
     if (name.equals("ADDR")) return new BaseAddressField();
     if (name.equals("ADDRCITYST")) return new BaseAddressCityStateField();
+    if (name.equals("CITY_ST")) return new BaseCityStateField();
     if (name.equals("ID_DATE_TIME")) return new BaseIdDateTimeField();
     if (name.equals("CODE_CALL_PRI")) return new BaseCodeCallPriorityField();
     if (name.equals("INFO")) return new BaseInfoField();
+    if (name.equals("INFO2")) return new BaseInfo2Field();
+    if (name.equals("TIMES")) return new BaseTimesField();
+    if (name.equals("PHONE")) return new BasePhoneField();
+    if (name.equals("UNIT_TIMES")) return new BaseUnitTimesField();
     return super.getField(name);
   }
 
@@ -207,6 +227,26 @@ public class DispatchA63Parser extends FieldProgramParser {
     @Override
     public String getFieldNames() {
       return "ADDR APT CITY ST";
+    }
+  }
+
+  private static final Pattern STATE_ZIP_PTN = Pattern.compile("([A-Z]{2})(?: *\\d+)?");
+  private class BaseCityStateField extends Field {
+    @Override
+    public void parse(String field, Data data) {
+      Parser p = new Parser(field);
+      data.strCity = p.get(",");
+      String state = p.get();
+      if (!state.isEmpty()) {
+        Matcher match = STATE_ZIP_PTN.matcher(state);
+        if (!match.matches()) abort();
+        data.strState = match.group(1);
+      }
+    }
+
+    @Override
+    public String getFieldNames() {
+      return "CITY ST";
     }
   }
 
@@ -296,4 +336,53 @@ public class DispatchA63Parser extends FieldProgramParser {
       return "UNIT? " + super.getFieldNames();
     }
   }
+
+  private class BaseTimesField extends InfoField {
+    @Override
+    public void parse(String field, Data data) {
+      Parser p = new Parser(field);
+      field = p.get('>');
+      String time = p.get();
+      if (time.isEmpty()) return;
+      field = field + ": " + time;
+      data.strSupp = append(data.strSupp, "\n", field);
+    }
+  }
+
+  private static final Pattern INFO2_PTN = Pattern.compile("\\d\\d:\\d\\d:\\d\\d 8(.*)");
+  private class BaseInfo2Field extends InfoField {
+    @Override
+    public void parse(String field, Data data) {
+      Matcher match = INFO2_PTN.matcher(field);
+      if (match.matches()) field = match.group(1);
+      data.strSupp = append(data.strSupp, "\n", field);
+    }
+  }
+
+  private class BasePhoneField extends PhoneField {
+    @Override
+    public void parse(String field, Data data) {
+      int pt = field.indexOf(',');
+      if (pt >= 0) field = field.substring(0,pt).trim();
+      super.parse(field, data);
+    }
+  }
+
+  private class BaseUnitTimesField extends InfoField {
+    @Override
+    public void parse(String field, Data data) {
+      field = field.replace(" >", ":");
+      if (field.startsWith("Unit:")) {
+        int pt = field.indexOf(',', 5);
+        if (pt < 0) pt = field.length();
+        data.strUnit = append(data.strUnit, ",", field.substring(5,pt).trim());
+      }
+      data.strSupp = append(data.strSupp, "\n", field);
+    }
+
+    @Override
+    public String getFieldNames() {
+      return "UNIT INFO";
+    }
+ }
 }
