@@ -1,19 +1,13 @@
 package net.anei.cadpage.parsers.VT;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import net.anei.cadpage.parsers.FieldProgramParser;
 import net.anei.cadpage.parsers.MsgInfo.Data;
-import net.anei.cadpage.parsers.MsgInfo.MsgType;
 
 public class VTLamoilleCountyParser extends FieldProgramParser {
-  private String timeString;
-  private boolean unitInfo;
-  private Map<String, String> unitName;
 
   public VTLamoilleCountyParser() {
     this("LAMOILLE COUNTY", "VT");
@@ -104,142 +98,6 @@ public class VTLamoilleCountyParser extends FieldProgramParser {
     }
   }
 
-  private static final Pattern ZIP_APT_PTN = Pattern.compile("(\\d{5}|J0[A-Z0-9 ]{3,5})(?: *# *(.*))?");
-  private static final Pattern STATE_ZIP_APT_PTN = Pattern.compile("(VT|VRT|VVT|NH|NY|PQ|QC|Vermont)(?: *\\d{5}|J0[A-Z0-9 ]{3,5}())?(?: *# *(.*))?", Pattern.CASE_INSENSITIVE);
-  private static final Pattern CITY_ST_ZIP_PTN = Pattern.compile("(.*?)(?: (VT|NH|NY|PQ|QC))?(?: +(\\d{5}|J0[A-Z0-9 ]{3,5}))?", Pattern.CASE_INSENSITIVE);
-  private class MyAddressCityField extends AddressCityField {
-    @Override
-    public void parse(String field, Data data) {
-      String addr = "";
-      String apt = "";
-      while (true) {
-        Parser p = new Parser(field);
-        String part = p.getLastOptional(',');
-
-        Matcher match = ZIP_APT_PTN.matcher(part);
-        if (match.matches()) {
-          data.strCity = match.group(1);
-          apt = getOptGroup(match.group(2));
-          part = p.getLastOptional(',');
-        }
-
-        match = STATE_ZIP_APT_PTN.matcher(part);
-        if (match.matches()) {
-          part = match.group(1).toUpperCase();
-          if (part.startsWith("V")) part = "VT";
-          data.strState = part;
-          data.strCity = getOptGroup(match.group(2));
-          apt = append(getOptGroup(match.group(3)), "-", apt);;
-          part = p.getLastOptional(',');
-        }
-
-        if (!part.isEmpty()) {
-          match = CITY_ST_ZIP_PTN.matcher(part);
-          if (match.matches()) {
-            part = match.group(1).trim();
-            String state = match.group(2);
-            if (state != null) data.strState = state.toUpperCase();
-          }
-        }
-        part = part.replace(".", "");
-        if (part.equalsIgnoreCase("StAlbans")) part = "St Albans";
-        data.strCity = part;
-
-        String tmp = p.getLast(',');
-        if (tmp.startsWith("#")) {
-          apt = append(tmp.substring(1).trim(), "-", apt);
-          addr = p.getLast(',');
-        } else {
-          addr = tmp;
-        }
-
-        // If we end up with a state code for the address, something got sorted out of order
-        // Drop the last token, reset everything and try again :(
-        match = STATE_ZIP_APT_PTN.matcher(addr);
-        if (match.matches()) {
-          addr = apt = data.strState = data.strCity = "";
-          int pt = field.lastIndexOf(',');
-          if (pt < 0) abort();
-          field = field.substring(0,pt).trim();
-          continue;
-        }
-
-        // Otherwise the hard part is done
-        data.strPlace = p.get();
-        break;
-      }
-
-      if (!data.strCity.isEmpty()) {
-        parseAddress(addr, data);
-      } else {
-        parseAddress(StartType.START_ADDR, FLAG_ANCHOR_END, addr, data);
-      }
-
-      data.strApt = append(data.strApt, "-", apt);
-    }
-
-    @Override
-    public String getFieldNames() {
-      return "PLACE ADDR CITY ST APT";
-    }
-  }
-
-  private static final Pattern INFO_GPS_PTN = Pattern.compile("(.*) ([-+]?\\d{3}\\.\\d{5,}, *[-+]?\\d{3}\\.\\d{5,})");
-  private static final Pattern UNIT_INFO_PATTERN_1 = Pattern.compile("Unit Id +(\\d):(.*)"),
-                               UNIT_INFO_PATTERN_2 = Pattern.compile("(Dispatched|Enroute|On Scene|Cleared) +(\\d): +(\\d\\d/\\d\\d/\\d{4}) +(\\d\\d:\\d\\d)"),
-                               UNIT_INFO_PATTERN_3 = Pattern.compile("(?:Medical|Fire) \\d:.*");
-  private class MyInfoField extends InfoField {
-    @Override
-    public void parse(String field, Data data) {
-      String uName = "";
-      if (field.equals("")) return;
-      if (field.startsWith("-----") && field.endsWith("-----")) return;
-
-      if (data.strGPSLoc.isEmpty()) {
-        Matcher match = INFO_GPS_PTN.matcher(field);
-        if (match.matches()) {
-          field = match.group(1).trim();
-          setGPSLoc(match.group(2), data);
-        }
-      }
-
-      if (field.equals("Units")) {
-        unitInfo = true;
-        return;
-      }
-      if (unitInfo) {
-        Matcher m = UNIT_INFO_PATTERN_3.matcher(field);
-        if (m.matches()) return;
-        m = UNIT_INFO_PATTERN_1.matcher(field);
-        if (m.matches()) {
-          uName = m.group(2).trim();
-          unitName.put(m.group(1), uName);
-          data.strUnit = append(data.strUnit, ",", uName);
-          return;
-        }
-        m = UNIT_INFO_PATTERN_2.matcher(field);
-        if (m.matches()) {
-          String entry = m.group(1);
-          if (data.strTime.length() == 0 && entry.equals("Dispatched")) {
-            data.strDate = m.group(3);
-            data.strTime = m.group(4);
-          }
-          if (entry.equals("On Scene")) data.msgType = MsgType.RUN_REPORT;
-          uName = getOptGroup(unitName.get(m.group(2)));
-          if (uName == null) uName = "Unit "+m.group(2);
-          field = uName+" "+entry+" "+m.group(3)+" "+m.group(4);
-          timeString = append(timeString, "\n", field);
-        }
-        return;
-      }
-      data.strSupp = append(data.strSupp, "\n", field);
-    }
-
-    @Override
-    public String getFieldNames() {
-      return super.getFieldNames()+" GPS UNIT DATE TIME";
-    }
-  }
 
   @Override
   protected String adjustGpsLookupAddress(String address) {
