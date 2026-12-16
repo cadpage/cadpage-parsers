@@ -8,8 +8,10 @@ Cumberland County, NJ
 
 
 public class NJCumberlandCountyParser extends GroupBestParser {
-  
+
   public NJCumberlandCountyParser() {
-    super(new NJCumberlandCountyAParser(), new NJCumberlandCountyBParser());
+    super(new NJCumberlandCountyAParser(),
+          new NJCumberlandCountyBParser(),
+          new NJCumberlandCountyCParser());
   }
 }
