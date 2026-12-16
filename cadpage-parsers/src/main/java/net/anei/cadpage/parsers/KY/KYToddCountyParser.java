@@ -11,6 +11,6 @@ public class KYToddCountyParser extends DispatchA27Parser {
 
   @Override
   public String getFilter() {
-    return "noreply@cisusa.org,noreply@toddcogov.com,dispactive911@toddcogov.com";
+    return "noreply@cisusa.org,noreply@toddcogov.com,dispactive911@toddcogov.com,@toddcountyky.gov";
   }
 }
