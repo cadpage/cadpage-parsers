@@ -10,7 +10,7 @@ public class MNNoblesCountyParser extends SmartAddressParser {
 
   public MNNoblesCountyParser() {
     super(CITY_LIST, "NOBLES COUNTY", "MN");
-    setFieldList("CALL ADDR APT CITY ST INFO");
+    setFieldList("DATE TIME CALL ADDR APT CITY ST INFO");
   }
 
   @Override
@@ -18,14 +18,22 @@ public class MNNoblesCountyParser extends SmartAddressParser {
     return "noreply@co.nobles.mn.us";
   }
 
+  private static final Pattern DATE_TIME_CALL_PTN = Pattern.compile("(\\d\\d/\\d\\d/\\d\\d) +(\\d\\d:\\d\\d:\\d\\d) \\* *(.*)");
   private static final Pattern MASTER = Pattern.compile("([^,]+), *([A-Za-z ]*), *([A-Z]{2})(?: +(\\d{5}))?\\b *(.*)");
 
   @Override
   protected boolean parseMsg(String subject, String body, Data data) {
     if (subject.isEmpty()) return false;
-    data.strCall = subject;
+    Matcher match = DATE_TIME_CALL_PTN.matcher(subject);
+    if (match.matches()) {
+      data.strDate = match.group(1);
+      data.strTime = match.group(2);
+      data.strCall =  match.group(3);
+    } else {
+      data.strCall = subject;
+    }
 
-    Matcher match = MASTER.matcher(body);
+    match = MASTER.matcher(body);
     if (match.matches()) {
       parseAddress(match.group(1).trim(), data);
       String city = match.group(2);
@@ -39,12 +47,15 @@ public class MNNoblesCountyParser extends SmartAddressParser {
 
     else {
       int pt = body.indexOf(',');
-      if (pt < 0) return false;
-      parseAddress(body.substring(0,pt).trim(), data);
-      body = body.substring(pt+1).trim();
-      parseAddress(StartType.START_ADDR, FLAG_ONLY_CITY, body, data);
+      if (pt >= 0) {
+        parseAddress(body.substring(0,pt).trim(), data);
+        body = body.substring(pt+1).trim();
+        parseAddress(StartType.START_ADDR, FLAG_ONLY_CITY, body, data);
+      } else {
+        parseAddress(StartType.START_ADDR, 0, body, data);
+      }
       data.strSupp = getLeft();
-      return !data.strCity.isEmpty();
+      return !data.strDate.isEmpty() || !data.strCity.isEmpty();
     }
   }
 
