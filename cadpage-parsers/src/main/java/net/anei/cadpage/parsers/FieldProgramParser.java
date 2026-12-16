@@ -3649,6 +3649,7 @@ public class FieldProgramParser extends SmartAddressParser {
 
     @Override
     public void parse(String field, Data data) {
+      field = stripFieldStart(field, ",");
       field = cleanWirelessCarrier(field);
       if (connector != null) {
         data.strName = append(data.strName, connector, field);
