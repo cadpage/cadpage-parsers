@@ -12,7 +12,7 @@ public class MNWinonaCountyParser extends FieldProgramParser {
 
   public MNWinonaCountyParser() {
     super("WINONA COUNTY", "MN",
-          "INCIDENT_TYPE:CALL! CALL_TIME:DATETIME! COMMONPLACE_NAME:PLACE! INCIDENT_ADDRESS:ADDRCITYST! LOCATION_DETAILS:LOC_DETAILS! CALL_DETAILS:INFO! EMPTY! END");
+          "INCIDENT_TYPE:CALL! ID? CALL_TIME:DATETIME! COMMONPLACE_NAME:PLACE! INCIDENT_ADDRESS:ADDRCITYST! LOCATION_DETAILS:LOC_DETAILS! CALL_DETAILS:INFO! EMPTY! END");
     setupGpsLookupTable(GPS_LOOKUP_TABLE);
   }
 
@@ -30,6 +30,7 @@ public class MNWinonaCountyParser extends FieldProgramParser {
 
   @Override
   public Field getField(String name) {
+    if (name.equals("ID")) return new IdField("CFS # *(.*)", true);
     if (name.equals("DATETIME")) return new DateTimeField("\\d\\d/\\d\\d/\\d\\d \\d\\d:\\d\\d", true);
     if (name.equals("LOC_DETAILS")) return new MyLocationDetailsField();
     if (name.equals("INFO")) return new MyInfoField();
