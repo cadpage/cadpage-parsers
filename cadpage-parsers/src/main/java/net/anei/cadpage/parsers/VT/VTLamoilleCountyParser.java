@@ -21,8 +21,10 @@ public class VTLamoilleCountyParser extends FieldProgramParser {
 
   VTLamoilleCountyParser(String defCity, String defState) {
     super(CITY_LIST, defCity, defState,
-          "SKIP+ Address:ADDRCITY Incident_Number:ID! Call_Type:CALL Narratives:INFO+");
+          "ACTIVE_ALERT_NOTIFICATION%EMPTY! Incident_Number:ID! Responsible_Agency:SRC! Call_Type:CALL! Incident_Location:ADDRCITYST/S " +
+              "Incident_Start_Time:SKIP! Incident_Narrative:INFO! INFO/N+");
     setupGpsLookupTable(GPS_LOOKUP_TABLE);
+    setupCities(MISSPELLED_CITIES);
   }
 
   @Override
@@ -32,29 +34,74 @@ public class VTLamoilleCountyParser extends FieldProgramParser {
 
   @Override
   public String getFilter() {
-    return "valcournotification@gmail.com,valcournotification@valcourcloud-vt.com";
+    return "lcsd.dispatch.alerts@gmail.com";
   }
 
   @Override
-  public boolean parseMsg(String body, Data data) {
-    timeString = "";
-    unitInfo = false;
-    unitName = new HashMap<String, String>();
+  public boolean parseMsg(String subject, String body, Data data) {
+    if (!subject.startsWith("Active Alert - ")) return false;
     if (!parseFields(body.split("\n"), data)) return false;
-    if (data.msgType == MsgType.RUN_REPORT) {
-      data.strSupp = append(timeString, "\n", data.strSupp);
-    }
-
     data.strAddress = data.strAddress.replace("Glen Dr", "Glenn Dr");
     return true;
   }
 
   @Override
   public Field getField(String name) {
-    if (name.equals("ADDRCITY")) return new MyAddressCityField();
-    if (name.equals("ID")) return new IdField("\\d\\d[A-Z]{2,6}\\d{6}", true);
-    if (name.equals("INFO")) return new MyInfoField();
+    if (name.equals("ADDRCITYST")) return new MyAddressCityStateField();
+//    if (name.equals("INFO")) return new MyInfoField();
     return super.getField(name);
+  }
+
+  private static final Pattern TRAIL_UNIT_PTN = Pattern .compile("(.*?)[, ]+(?:APT|LOT|RM|ROOM|UNIT) *(\\S+)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern TRAIL_ST_ZIP_PTN = Pattern.compile("(.*?)[, ]+(NH|NY|PQ|QC|VT)(?:[, ]+(\\d+))?", Pattern.CASE_INSENSITIVE);
+  private static final Pattern APT_CITY_PTN = Pattern.compile("#(\\S+?)\\.? +(.*)");
+
+  private class MyAddressCityStateField extends AddressCityField {
+    @Override
+    public void parse(String field, Data data) {
+
+      String apt = "";
+      Matcher match = TRAIL_UNIT_PTN.matcher(field);
+      if (match.matches()) {
+        field = match.group(1);
+        apt = match.group(2);
+      }
+
+      // There may or may not be a comma separating the state/zip field
+      // so we will check it for ourselves
+      String zip = null;
+      match = TRAIL_ST_ZIP_PTN.matcher(field);
+      if (match.matches()) {
+        field = match.group(1).trim();
+        data.strState = match.group(2).toUpperCase();
+        zip = match.group(3);
+      }
+      super.parse(field, data);
+
+      int pt = data.strAddress.lastIndexOf(',');
+      if (pt >= 0) {
+        data.strApt = append(data.strApt, "-", data.strAddress.substring(pt+1).trim());
+        data.strAddress = data.strAddress.substring(0,pt).trim();
+      }
+
+      match = APT_CITY_PTN.matcher(data.strCity);
+      if (match.matches()) {
+        data.strApt = append(data.strApt, "-", match.group(1));
+        data.strCity = match.group(2);
+      }
+
+      String fixCity = MISSPELLED_CITIES.getProperty(data.strCity.toUpperCase());
+      if (fixCity != null) data.strCity = fixCity;
+
+      if (zip != null && data.strCity.isEmpty()) data.strCity = zip;
+
+      data.strApt = append(data.strApt, "-", apt);
+    }
+
+    @Override
+    public String getFieldNames() {
+      return super.getFieldNames() + " ST";
+    }
   }
 
   private static final Pattern ZIP_APT_PTN = Pattern.compile("(\\d{5}|J0[A-Z0-9 ]{3,5})(?: *# *(.*))?");
@@ -68,7 +115,6 @@ public class VTLamoilleCountyParser extends FieldProgramParser {
       while (true) {
         Parser p = new Parser(field);
         String part = p.getLastOptional(',');
-        if (part.equals("`")) part = p.getLastOptional(',');
 
         Matcher match = ZIP_APT_PTN.matcher(part);
         if (match.matches()) {
@@ -283,6 +329,59 @@ public class VTLamoilleCountyParser extends FieldProgramParser {
       "SOUTH SHAFTSBURY",
 
 
+      // Caledonia County **************************************
+      // Towns
+      "BARNET",
+      "BURKE",
+      "DANVILLE",
+      "GROTON",
+      "HARDWICK",
+      "KIRBY",
+      "LYNDON",
+      "NEWARK",
+      "PEACHAM",
+      "RYEGATE",
+      "SHEFFIELD",
+      "ST JOHNSBURY",
+      "STANNARD",
+      "SUTTON",
+      "WALDEN",
+      "WATERFORD",
+      "WHEELOCK",
+
+      // Villages
+
+      "BURKE HOLLOW",
+      "EAST HARDWICK",
+      "EAST LYNDON",
+      "EAST RYEGATE",
+      "EAST ST JOHNSBURY",
+      "LOWER WATERFORD",
+      "LYNDON CORNER",
+      "LYNDONVILLE",
+      "MACKVILLE",
+      "MCINDOE FALLS",
+      "PASSUMPSIC",
+      "RYEGATE CORNER",
+      "SOUTH KIRBY",
+      "SOUTH RYEGATE",
+      "ST JOHNSBURY CENTER",
+      "UPPER WATERFORD",
+      "WEST BURKE",
+
+      // Census-designated places
+      "BARNET",
+      "DANVILLE",
+      "EAST BURKE",
+      "GROTON",
+      "HARDWICK",
+      "LYNDON",
+      "LYNDON CENTER",
+      "PEACHAM",
+      "SHEFFIELD",
+      "ST JOHNSBURY",
+      "SUTTON",
+
       // Chittenden County *************************************
       // Cities
       "BURLINGTON",
@@ -335,7 +434,7 @@ public class VTLamoilleCountyParser extends FieldProgramParser {
       // Towns
       "BAKERSFIELD",
       "BERKSHIRE",
-      "ENOSBURGH",
+      "ENOSBURG",
       "FAIRFAX",
       "FAIRFIELD",
       "FLETCHER",
@@ -365,6 +464,7 @@ public class VTLamoilleCountyParser extends FieldProgramParser {
       "HYDE PARK",
       "JOHNSON",
       "MORRISTOWN",
+      "ONOSBURG",
       "STOWE",
       "WATERVILLE",
       "WOLCOTT",
@@ -389,6 +489,80 @@ public class VTLamoilleCountyParser extends FieldProgramParser {
       "ISLE LA MOTTE",
       "NORTH HERO",
       "SOUTH HERO",
+
+      // Grafton County ******************************************
+      // City
+      "LEBANON",
+
+      // Towns
+      "ALEXANDRIA",
+      "ASHLAND",
+      "BATH",
+      "BENTON",
+      "BETHLEHEM",
+      "BRIDGEWATER",
+      "BRISTOL",
+      "CAMPTON",
+      "CANAAN",
+      "DORCHESTER",
+      "EASTON",
+      "ELLSWORTH",
+      "ENFIELD",
+      "FRANCONIA",
+      "GRAFTON",
+      "GROTON",
+      "HANOVER",
+      "HAVERHILL",
+      "HEBRON",
+      "HOLDERNESS",
+      "LANDAFF",
+      "LINCOLN",
+      "LISBON",
+      "LITTLETON",
+      "LYMAN",
+      "LYME",
+      "MONROE",
+      "ORANGE",
+      "ORFORD",
+      "PIERMONT",
+      "PLYMOUTH",
+      "RUMNEY",
+      "SUGAR HILL",
+      "THORNTON",
+      "WARREN",
+      "WATERVILLE VALLEY",
+      "WENTWORTH",
+      "WOODSTOCK",
+
+      // Township
+      "LIVERMORE",
+
+      // Census-designated places
+      "ASHLAND",
+      "BETHLEHEM",
+      "BRISTOL",
+      "CANAAN",
+      "ENFIELD",
+      "HANOVER",
+      "LINCOLN",
+      "LISBON",
+      "LITTLETON",
+      "MOUNTAIN LAKES",
+      "NORTH HAVERHILL",
+      "NORTH WOODSTOCK",
+      "PLYMOUTH",
+      "WOODSVILLE",
+
+      // Villages
+      "EAST HEBRON",
+      "ENFIELD CENTER",
+      "ETNA",
+      "GLENCLIFF",
+      "LYME CENTER",
+      "MONTCALM",
+      "PIKE",
+      "STINSON LAKE",
+      "WEST LEBANON",
 
       // Orange County *******************************************
       // Towns
@@ -463,6 +637,67 @@ public class VTLamoilleCountyParser extends FieldProgramParser {
       "IRASBURG",
       "LOWELL",
       "NEWPORT CENTER",
-      "TROY"
+      "TROY",
+
+      // Washington County ****************************************
+      // Cities
+      "BARRE",
+      "BARRE CITY",
+      "MONTPELIER",
+
+      // Towns
+      "BARRE TOWN",
+      "BERLIN",
+      "CABOT",
+      "CALAIS",
+      "DUXBURY",
+      "EAST MONTPELIER",
+      "FAYSTON",
+      "MARSHFIELD",
+      "MIDDLESEX",
+      "MORETOWN",
+      "NORTHFIELD",
+      "PLAINFIELD",
+      "ROXBURY",
+      "WAITSFIELD",
+      "WARREN",
+      "WATERBURY",
+      "WOODBURY",
+      "WORCESTER",
+      "VILLAGE",
+      "MARSHFIELD",
+
+      // Census-designated places
+      "CABOT",
+      "EAST BARRE",
+      "EAST MONTPELIER",
+      "GRANITEVILLE",
+      "NORTHFIELD",
+      "PLAINFIELD",
+      "SOUTH BARRE",
+      "WAITSFIELD",
+      "WATERBURY",
+      "WATERBURY CENTER",
+      "WEBSTERVILLE",
+      "WORCESTER",
+
+      // Other unincorporated communities
+      "ADAMANT",
+      "EAST CALAIS",
+      "EAST MONTPELIER CENTER",
+      "EAST ROXBURY",
+      "IRASVILLE",
+      "NORTH MONTPELIER",
+      "PUTNAMVILLE",
+      "RIVERTON",
+      "SOUTH NORTHFIELD",
+      "SOUTH WOODBURY"
+
   };
+
+  private static final Properties MISSPELLED_CITIES = buildCodeTable(new String[] {
+      "HYDE PAR",     		"Hyde Park",
+      "MORRISVILEL",      "Morrisville",
+      "SOUTH BURINGTON",  "South Burlington"
+  });
 }
