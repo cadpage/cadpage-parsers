@@ -11,7 +11,7 @@ public class ALMontgomeryCountyBParser extends DispatchA71Parser {
 
   @Override
   public String getFilter() {
-    return "cad@covington911.com";
+    return "cad@covington911.com,@covingtonal911.gov";
   }
 
 }
