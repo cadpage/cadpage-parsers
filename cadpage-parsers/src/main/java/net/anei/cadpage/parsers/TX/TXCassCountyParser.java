@@ -10,6 +10,6 @@ public class TXCassCountyParser extends DispatchA78Parser {
 
   @Override
   public String getFilter() {
-    return "donotreply@CASSCOUNTYSHERIFFSOFFICEalerts.com";
+    return "donotreply@CASSCOUNTYSHERIFFSOFFICEalerts.com,@casscountytx.gov";
   }
 }
