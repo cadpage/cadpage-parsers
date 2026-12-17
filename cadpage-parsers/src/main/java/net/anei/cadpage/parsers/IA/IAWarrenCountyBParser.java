@@ -13,7 +13,7 @@ public class IAWarrenCountyBParser extends FieldProgramParser {
 
   IAWarrenCountyBParser(String defCity, String defState) {
     super(defCity, defState,
-          "Jurisdiction:SRC? Inci.#:ID! Time:DATETIME! Inci.Type:CALL! Address:ADDR! Bldg:APT! Unit/Apt:APT! City:CITY! xStreet:X! Loc.Name:PLACE! Area:MAP? " +
+          "Jurisdiction:SRC? Inci.#:ID! Time:DATETIME! Inci.Type:CALL! Priority:PRI? Address:ADDR! Bldg:APT! Unit/Apt:APT! City:CITY! xStreet:X! Loc.Name:PLACE! Area:MAP? " +
               "Lat/Long:GPS/d! Map_Zone:MAP/L! ( Resp._Chnl:CH! | Cmd_Chnl:CH! | ) Tac_Chnl:CH/L! Units:UNIT! Comments:INFO! END");
   }
 
@@ -45,6 +45,7 @@ public class IAWarrenCountyBParser extends FieldProgramParser {
 
   @Override
   public Field getField(String name) {
+    if (name.equals("PRI")) return new PriorityField("(\\d)-.*", true);
     if (name.equals("ADDR")) return new MyAddressField();
     if (name.equals("DATETIME")) return new DateTimeField("\\d\\d/\\d\\d/\\d{4} \\d\\d:\\d\\d:\\d\\d|", true);
     if (name.equals("INFO")) return new MyInfoField();
