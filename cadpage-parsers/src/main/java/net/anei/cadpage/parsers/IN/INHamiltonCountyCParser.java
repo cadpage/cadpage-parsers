@@ -9,7 +9,7 @@ public class INHamiltonCountyCParser extends FieldProgramParser {
 
   public INHamiltonCountyCParser() {
     super("HAMILTON COUNTY", "IN",
-          "NOC:CALL! Status:SKIP! Call_Type:CALL/SDS! Alarm_Level:PRI? Address:ADDRCITY! ( City:CITY! Common_Name:PLACE! Closest_Intersections:X! Quad:MAP! Units:UNIT! | Common_Name:PLACE! City:CITY! Units:UNIT! Quad:MAP! ) Narrative:INFO! CC_Text:CALL/SDS Caller_Statement:INFO/N Dispatch_Code:CODE INFO/N+ Coord:GPS Inc_#:ID END");
+          "NOC:CALL! Status:SKIP! Call_Type:CALL/SDS! Alarm_Level:PRI? Address:ADDRCITY/S6! ( City:CITY! Common_Name:PLACE! Closest_Intersections:X! Quad:MAP! Units:UNIT! | Common_Name:PLACE! City:CITY! Units:UNIT! Quad:MAP! ) Narrative:INFO! CC_Text:CALL/SDS Caller_Statement:INFO/N Dispatch_Code:CODE INFO/N+ Coord:GPS Inc_#:ID END");
   }
 
   @Override
@@ -46,6 +46,12 @@ public class INHamiltonCountyCParser extends FieldProgramParser {
       field = field.replace('@', '&');
       super.parse(field, data);
     }
+  }
+
+  @Override
+  protected boolean isNotExtraApt(String apt) {
+    if (apt.startsWith("RAMP") || apt.startsWith("UNDER")) return true;
+    return super.isNotExtraApt(apt);
   }
 
   private class MyCityField extends CityField {
