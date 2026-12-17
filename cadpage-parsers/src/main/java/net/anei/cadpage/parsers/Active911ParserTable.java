@@ -1814,7 +1814,7 @@ public class Active911ParserTable {
       "US/NC/HighPoint",                  "NCGuilfordCounty",
       "US/NC/HokeCounty",                 "NCHokeCounty",
       "US/NC/HopeMills",                  "NCCumberlandCounty",
-      "US/NC/HopkinsFD",                  "NCWakeCountyA",
+      "US/NC/HopkinsFD",                  "NCWakeCountyA,NCFranklinCounty",
       "US/NC/HydeCounty",                 "NCHydeCounty",
       "US/NC/IredellCounty",              "NCIredellCounty",
       "US/NC/JacksonCounty",              "NCJacksonCounty",
