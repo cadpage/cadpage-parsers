@@ -13,7 +13,12 @@ public class NJCumberlandCountyCParser extends FieldProgramParser {
 
   @Override
   public String getFilter() {
-    return "8568561930";
+    return "ccnotification@infoshare.cloud,8568561930";
+  }
+
+  @Override
+  public int getMapFlags() {
+    return MAP_FLG_PREFER_GPS;
   }
 
   @Override
@@ -27,6 +32,7 @@ public class NJCumberlandCountyCParser extends FieldProgramParser {
     if (name.equals("ADDRCITYST")) return new MyAddressCityStateField();
     if (name.equals("X")) return new MyCrossField();
     if (name.equals("GPS")) return new GPSField("Lat:.* Lon:.*", true);
+    if (name.equals("PRI")) return new PriorityField("Alarm *(.*)", false);
     return super.getField(name);
   }
 
