@@ -15,6 +15,11 @@ public class SCClarendonCountyBParser extends DispatchA71Parser {
   }
 
   @Override
+  public int getMapFlags() {
+    return MAP_FLG_PREFER_GPS;
+  }
+
+  @Override
   protected boolean parseMsg(String body, Data data) {
     int pt = body.indexOf("\n--\n");
     if (pt >= 0) body = body.substring(0,pt).trim();
