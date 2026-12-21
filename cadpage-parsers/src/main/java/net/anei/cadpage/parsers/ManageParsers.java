@@ -271,7 +271,8 @@ public class ManageParsers {
         "MIBarryCountyA",     "General",                 // 09/28/2026
         "NCForsythCountyA",   "General",                 // 10/15/2026
         "ALJeffersonCountyH", "ALJeffersonCountyJ",      // 10/30/2026
-        "OHLorainCountyD",    "OHLorainCountyB"         // 11/19/2026
+        "OHLorainCountyD",    "OHLorainCountyB",         // 11/19/2026
+        "MNMowerCountyA",     "General"                 // 12/20/2026
 
   });
 

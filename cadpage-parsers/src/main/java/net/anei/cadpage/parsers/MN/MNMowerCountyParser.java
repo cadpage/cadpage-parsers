@@ -5,6 +5,6 @@ import net.anei.cadpage.parsers.GroupBestParser;
 public class MNMowerCountyParser extends GroupBestParser {
 
   public MNMowerCountyParser() {
-    super(new MNMowerCountyAParser(), new MNMowerCountyBParser());
+    super(new MNMowerCountyBParser());
   }
 }
