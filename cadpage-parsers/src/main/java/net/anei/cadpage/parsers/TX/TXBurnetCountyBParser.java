@@ -1,6 +1,6 @@
 package net.anei.cadpage.parsers.TX;
 
-import java.util.Properties;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import net.anei.cadpage.parsers.FieldProgramParser;
@@ -13,16 +13,13 @@ public class TXBurnetCountyBParser extends FieldProgramParser {
   }
 
   public TXBurnetCountyBParser(String defCity, String defState) {
-    super(CITY_CODES, defCity, defState,
-          "Msg_ID:SKIP! ( SRC/Z! INFO/G! END " +
-                       "| INFO/G! END " +
-                       "| SRC MAP? CALL STATUS? ADDRCITY UNIT! MAP? INFO/N+? ID X/Z? DATETIME END " +
-                       ")");
+    super(defCity, defState,
+          "ID SRC CALL ADDR UNIT CH DATETIME INFO/N+ END");
   }
 
   @Override
   public String getFilter() {
-    return "support@toimagine.com,@marblefallstx.gov";
+    return "@marblefallstx.gov";
   }
 
   @Override
@@ -33,63 +30,57 @@ public class TXBurnetCountyBParser extends FieldProgramParser {
   @Override
   protected boolean parseMsg(String subject, String body, Data data) {
     if (!subject.equals("INCIDENT INFO")) return false;
+    int pt = body.indexOf("\nSent by Flex");
+    if (pt >= 0) body = body.substring(0,pt).trim();
     return parseFields(body.split("\n"), data);
   }
 
   @Override
   public Field getField(String name) {
+    if (name.equals("ID")) return new IdField("C\\d+", true);
     if (name.equals("SRC")) return new SourceField("[A-Z]{4}", true);
-    if (name.equals("MAP")) return new MapField("[A-Z]+\\d+[A-Z]?", true);
-    if (name.equals("STATUS")) return new SkipField("ASSGN", true);
-    if (name.equals("ADDRCITY")) return new MyAddressCityField();
-    if (name.equals("ID")) return new IdField("[EF]\\d+", true);
-    if (name.equals("X")) return new MyCrossField();
+    if (name.equals("ADDR")) return new MyAddressField();
     if (name.equals("DATETIME")) return new MyDateTimeField();
     return super.getField(name);
   }
 
-  private class MyAddressCityField extends AddressCityField {
+  private static final Pattern ADDR_APT_PTN = Pattern.compile("(?:APT|RM|ROOM|LOT|UNIT)[ #]+(.*)|[ #]*([A-Z]?\\d+[A-Z]?|[A-Z])", Pattern.CASE_INSENSITIVE);
+  private class MyAddressField extends AddressCityField {
     @Override
     public void parse(String field, Data data) {
-      Parser p = new Parser(field);
-      String city = p.getLastOptional(",");
-      data.strCity = convertCodes(city, CITY_CODES);
-      parseAddress(p.get(';'), data);
-      data.strPlace = p.get();
+      for (String part : field.split(";")) {
+        part = part.trim();
+        if (data.strAddress.isEmpty()) {
+          parseAddress(part, data);
+        } else if (part.equals("BLK")) {
+          data.strAddress = append(data.strAddress, " ", part);
+        } else {
+          Matcher match = ADDR_APT_PTN.matcher(part);
+          if (match.matches()) {
+            String apt = match.group(1);
+            if (apt == null) apt = match.group(2);
+            data.strApt = append(data.strApt, "-", apt);
+          } else {
+            data.strPlace = append(data.strPlace, " - ", part);
+          }
+        }
+      }
     }
 
     @Override
     public String getFieldNames() {
-      return "ADDR APT PLACE CITY";
+      return "ADDR PLACE APT";
     }
   }
 
-  private class MyCrossField extends CrossField {
-    @Override
-    public void parse(String field, Data data) {
-      if (field.startsWith("Intersection of:")) return;
-      super.parse(field, data);
-    }
-  }
-
-  private static final Pattern DATE_TIME_PTN = Pattern.compile("\\d\\d/\\d\\d/\\d{4} +\\d\\d:\\d\\d");
-  private static final Pattern DIGIT_PTN = Pattern.compile("\\d");
+  private static final Pattern DATE_TIME_PTN = Pattern.compile("(\\d\\d/)(\\d\\d/)(\\d\\d) +(\\d\\d:\\d\\d:\\d\\d)(?: .*)?:");
   private class MyDateTimeField extends DateTimeField {
     @Override
-    public boolean canFail() {
-      return true;
-    }
-
-    @Override
-    public boolean checkParse(String field, Data data) {
-      if (DATE_TIME_PTN.matcher(field).matches()) {
-        super.parse(field,  data);
-        return true;
-      } else {
-        field = DIGIT_PTN.matcher(field).replaceAll("N");
-        return "NN/NN/NNNN NN:NN".startsWith(field);
-      }
-
+    public void parse(String field, Data data) {
+      Matcher match = DATE_TIME_PTN.matcher(field);
+      if (!match.matches()) abort();
+      data.strDate = match.group(2)+match.group(1)+match.group(3);
+      data.strTime = match.group(4);
     }
   }
 
@@ -99,116 +90,4 @@ public class TXBurnetCountyBParser extends FieldProgramParser {
   public String adjustMapAddress(String addr) {
     return RR_PTN.matcher(addr).replaceAll("RANCH RD");
   }
-
-  private static final Properties CITY_CODES = buildCodeTable(new String[] {
-      "AD",   "ADDISON",
-      "ADM",  "ANDERSON MILL",
-      "AU",   "AUSTIN",
-      "BA",   "BASTROP",
-      "BC",   "BEE CAVES",
-      "BCK",  "BARTON CREEK",
-      "BD",   "BUCHANAN DAM",
-      "BEE",  "BEE CAVE",
-      "BG",   "BRIGGS",
-      "BL",   "BLUFFTON",
-      "BLA",  "BLANCO",
-      "BLT",  "BELTON",
-      "BND",  "BEND",
-      "BR",   "BRIARCLIFF",
-      "BRT",  "BARTLETT",
-      "BS",   "BLUFF SPRINGS",
-      "BT",   "BERTRAM",
-      "BTC",  "BERTRAM C",
-      "BU",   "BURNET",
-      "BUC",  "BURNET C",
-      "BW",   "BROWNWOOD",
-      "CA",   "CARROLLTON",
-      "CC",   "CORPUS CHRISI",
-      "CCV",  "COPPERAS COVE",
-      "CE",   "CELE",
-      "CK",   "CHEROKEE",
-      "CL",   "CLICK",
-      "CP",   "CEDAR PARK",
-      "CR",   "CREEDMOOR",
-      "CT",   "CASTELL",
-      "CW",   "COTTONWOOD",
-      "DH",   "DOUBLE HORN",
-      "DNG",  "DING DONG",
-      "DR",   "DEL RIO",
-      "DRI",  "DRIPPING SPRINGS",
-      "DV",   "DEL VALLE",
-      "EL",   "ELGIN",
-      "EP",   "EAGLE PASS",
-      "ER",   "ELROY",
-      "FB",   "FREDERICKSBURG",
-      "FL",   "FLORENCE",
-      "FM",   "FLOWER MOUND",
-      "FR",   "FAIRLAND",
-      "FTH",  "FORT HOOD",
-      "GA",   "GANDY",
-      "GAR",  "GARLAND",
-      "GEO",  "GEORGETOWN",
-      "GFD",  "GARFIELD",
-      "GO",   "GOLIAD",
-      "GR",   "GRANGER",
-      "GS",   "GRANITE SHOALS",
-      "GT",   "GEORGETOWN",
-      "HAR",  "HARPER",
-      "HB",   "HORSESHOE BAY",
-      "HBC",  "HORSESHOE BAY C",
-      "HDB",  "HUDSON BEND",
-      "HEH",  "HEIDENHEIMER",
-      "HH",   "HIGHLAND HAVEN",
-      "HLD",  "HOLLAND",
-      "HO",   "HOUSTON",
-      "HRH",  "HARKER HEIGHTS",
-      "HU",   "HUTTO",
-      "HYE",  "HYE",
-      "IR",   "IRVING",
-      "JA",   "JARRELL",
-      "JC",   "JOHNSON CITY",
-      "JLV",  "JOLLYVILLE",
-      "JO",   "JONAH",
-      "JOH",  "JOHNSON CITY",
-      "JT",   "JONESTOWN",
-      "KG",   "KINGSLAND",
-      "KI",   "KIMBRO",
-      "KLN",  "KILLEEN",
-      "KMP",  "KEMPNER",
-      "LA",   "LAKE VICTOR",
-      "LCK",  "LOST CREEK",
-      "LE",   "LEANDER",
-      "LH",   "LIBERTY HILL",
-      "LI",   "LITTIG",
-      "LK",   "LAKEWAY",
-      "LL",   "LLANO",
-      "LMP",  "LAMPASAS",
-      "LOM",  "LOMETA",
-      "LRA",  "LTL RIVER ACAD",
-      "LU",   "LUND",
-      "LV",   "LAGO VISTA",
-      "MA",   "MAHOMET",
-      "MAR",  "MEADOWLAKES",  // ???
-      "MAX",  "MAXWELL",
-      "MC",   "MANCHACA",
-      "ME",   "MCNEIL",
-      "MEQ",  "MESQUITE",
-      "MF",   "MARBLE FALLS",
-      "MFC",  "MARBLE FALLS C",
-      "MM",   "MORMON MILL",
-      "MN",   "MANOR",
-      "MOF",  "MOFFAT",
-      "MPR",  "MORGANS PNT RES",
-      "MS",   "MARSHALL FORD",
-      "MW",   "MEADOWLAKES",
-      "NA",   "NARUNA",
-      "NS",   "NEW SWEDEN",
-      "NVL",  "NOLANVILLE",
-      "OA",   "OAKALLA",
-      "RM",   "ROUND MOUNTAIN",
-      "SP",   "SPICEWOOD",
-      "SPR",  "SPRING BRANCH"
-
-  });
-
 }
