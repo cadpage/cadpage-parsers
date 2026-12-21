@@ -3,104 +3,73 @@ package net.anei.cadpage.parsers.MO;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import net.anei.cadpage.parsers.FieldProgramParser;
+import net.anei.cadpage.parsers.MsgParser;
 import net.anei.cadpage.parsers.MsgInfo.Data;
 
 /**
  * Cooper County, MO
  */
-public class MOCooperCountyParser extends FieldProgramParser {
+public class MOCooperCountyParser extends MsgParser {
 
   public MOCooperCountyParser() {
-    super("COOPER COUNTY", "MO",
-          "CALL:CALL! PLACE:PLACE ADDR:ADDR! CITY:CITY! ID:ID! DATE:DATE! TIME:TIME! MAP:MAP! UNIT:UNIT? INFO:INFO? INFO/N+ DIRECTIONS:LINFO/N WARNINGS:ALERT");
+    super("COOPER COUNTY", "MO");
+    setFieldList("CALL CODE DATE TIME ID ADDR APT CITY ST GPS INFO");
   }
 
   @Override
   public String getFilter() {
-    return "cooperdispatch@icstech.org,cooperdispatch@supporticsllc.com";
-  }
-
-  private static final Pattern MARKER = Pattern.compile("EMS:([ #A-Z0-9]+) - +");
-  protected boolean parseMsg(String body, Data data) {
-
-    Matcher match = MARKER.matcher(body);
-    if (!match.lookingAt()) return false;
-    data.strUnit = match.group(1).replace(" ", "");
-    body = body.substring(match.end());
-    return super.parseFields(body.split("\n"), data);
+    return "no-reply@csprosuite.centralsquarecloudgov.com";
   }
 
   @Override
-  public String getProgram() {
-    return "UNIT? " + super.getProgram();
+  public int getMapFlags() {
+    return MAP_FLG_PREFER_GPS;
   }
+
+  private static final Pattern MASTER = Pattern.compile("(?:([A-Z][A-Z0-9]+) )?(\\d\\d/\\d\\d/\\d\\d) (\\d\\d:\\d\\d) (.*?) (CFS\\d\\d-\\d+) (.*?) ([-+]?\\d{2}\\.\\d{6,} [-+]?\\d{2}\\.\\d{6,}|None None) +(.*)");
+  private static final Pattern INFO_BRK_PTN = Pattern.compile("[; ]*\\b\\d\\d/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d - *");
 
   @Override
-  public Field getField(String name) {
-    if (name.equals("CALL")) return new MyCallField();
-    if (name.equals("PLACE")) return new MyPlaceField();
-    if (name.equals("ADDR")) return new MyAddressField();
-    if (name.equals("ID")) return new MyIdField();
-    if (name.equals("DATE")) return new DateField("\\d\\d/\\d\\d/\\d{4}", true);
-    if (name.equals("TIME")) return new TimeField("\\d\\d:\\d\\d:\\d\\d", true);
-    if (name.equals("UNIT")) return new MyUnitField();
-    return super.getField(name);
+  protected boolean parseMsg(String subject, String body, Data data) {
+
+    if (subject.isEmpty()) return false;
+    data.strCall = subject;
+
+    Matcher match = MASTER.matcher(body);
+    if (!match.matches()) return false;
+
+    data.strCode = getOptGroup(match.group(1));
+    data.strDate = match.group(2);
+    data.strTime = match.group(3);
+    String callId = match.group(4);
+    if (!callId.equals("None")) {
+      data.strCallId = callId.replace("; ", "/");
+    }
+    data.strCallId = append(match.group(5), "/", data.strCallId);
+    parseAddressCityState(match.group(6).trim(), data);
+    setGPSLoc(match.group(7), data);
+
+    String info = match.group(8);
+    if (!info.isEmpty() && !info.equals("None")) {
+      match = INFO_BRK_PTN.matcher(info);
+      if (!match.find()) return false;
+      data.strSupp = match.replaceAll("\n").trim();
+    }
+    return true;
   }
 
-  private static final Pattern CODE_CALL_PTN = Pattern.compile("(D?\\d{4}) +(.*)");
-  private class MyCallField extends Field {
-
-    @Override
-    public void parse(String field, Data data) {
-      Matcher match = CODE_CALL_PTN.matcher(field);
-      if (!match.matches()) abort();
-      data.strCode = match.group(1);
-      data.strCall = match.group(2);
+  private static final Pattern STATE_ZIP_PTN = Pattern.compile("([A-Z]{2})(?: +(\\d{5}))?");
+  private void parseAddressCityState(String addr, Data data) {
+    Parser p = new Parser(addr);
+    String city = p.getLastOptional(',');
+    Matcher match = STATE_ZIP_PTN.matcher(city);
+    if (match.matches()) {
+      data.strState = match.group(1);
+      String zip = match.group(2);
+      city = p.getLastOptional(',');
+      if (city.isEmpty() && zip != null) city = zip;
     }
-
-    @Override
-    public String getFieldNames() {
-      return "CODE CALL";
-    }
-  }
-
-  private class MyPlaceField extends PlaceField {
-    @Override
-    public void parse(String field, Data data) {
-      field = stripFieldStart(field, "ALIAS=");
-      super.parse(field, data);
-    }
-  }
-
-  private static final Pattern ADDR_APT_PTN = Pattern.compile("(.*?)[, ]+Apt/Unit[ #]+(.*)");
-  private class MyAddressField extends AddressField {
-    @Override
-    public void parse(String field, Data data) {
-      String apt = "";
-      Matcher match = ADDR_APT_PTN.matcher(field);
-      if (match.matches()) {
-        field = match.group(1);
-        apt = match.group(2);
-      }
-      super.parse(field, data);
-      data.strApt = append(data.strApt, "-", apt);
-    }
-  }
-
-  private class MyIdField extends IdField {
-    @Override
-    public void parse(String field, Data data) {
-      field = stripFieldStart(field, "EMS:");
-      super.parse(field, data);
-    }
-  }
-
-  private class MyUnitField extends UnitField {
-    @Override
-    public void parse(String field, Data data) {
-      field = field.replace("EMS:", "").replace(" ", "");
-      super.parse(field, data);
-    }
+    data.strCity = city;
+    parseAddress(p.get(), data);
   }
 }
