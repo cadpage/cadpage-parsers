@@ -82,6 +82,7 @@ public class PASchuylkillCountyParser extends FieldProgramParser {
       data.strCallId = match.group(1);
       body = body.substring(0, match.start());
     }
+    if (data.strCallId.length() < 10) data.expectMore = true;
 
     body = body.replace("FOR \nA:", "FOR A:");
     body = MISSING_BREAK_PTN.matcher(body).replaceAll("\n");
@@ -107,8 +108,7 @@ public class PASchuylkillCountyParser extends FieldProgramParser {
   }
 
   private static final Pattern ADDR_TWSP_PTN = Pattern.compile("\\bTWSP\\b", Pattern.CASE_INSENSITIVE);
-  private static final Pattern ADDR_INTERSECT_PTN = Pattern.compile("(.*?)-(\\d\\d)(?:_HOLD)?/(.*)");
-  private static final Pattern ADDR_CITY_PTN = Pattern.compile("(.*?)-(\\d\\d) (\\(.*\\))");
+  private static final Pattern ADDR_CITY_INTERSECT_PTN = Pattern.compile("(.*?)-(\\d\\d)(?: (\\(.*\\)))?(?:(?:_HOLD)?/(.*))?");
   private class MyAddressCityField extends AddressCityField {
     @Override
     public void parse(String field, Data data) {
@@ -118,15 +118,15 @@ public class PASchuylkillCountyParser extends FieldProgramParser {
       }
 
       field = ADDR_TWSP_PTN.matcher(field).replaceAll("TWP");
-      Matcher match = ADDR_INTERSECT_PTN.matcher(field);
+      Matcher match = ADDR_CITY_INTERSECT_PTN.matcher(field);
       if (match.matches()) {
-        parseAddress(match.group(1).trim() + " & " + match.group(3).trim(), data);
+        String addr = match.group(1).trim();
         data.strCity = convertCodes(match.group(2), CITY_CODES);
-      }
-
-      else if ((match = ADDR_CITY_PTN.matcher(field)).matches()) {
-        parseAddress(match.group(1).trim() + " " + match.group(3), data);
-        data.strCity = convertCodes(match.group(2), CITY_CODES);
+        String cross = match.group(4);
+        if (cross != null) addr = append(addr, " & ", cross);
+        String city = match.group(3);
+        if (city != null) addr = append(addr, " ", city);
+        parseAddress(addr, data);
       }
 
       else {
@@ -391,6 +391,8 @@ public class PASchuylkillCountyParser extends FieldProgramParser {
     // Lebanon County
     "LEBANON",
     "COLD SPRING TWP",
+    "PITTSTON TWP",
+    "SOUTH LEBANON TWP",
     "UNION TWP",
 
     // Lehigh County
@@ -401,10 +403,12 @@ public class PASchuylkillCountyParser extends FieldProgramParser {
     // Luzerne County
     "LUZERNE",
     "BLACK CREEK TWP",
+    "CONYGHAM TWP",
     "HAZLE TWP",
 
     // Northumberland County
     "NORTHUMBERLAND",
+    "COAL TWP",
     "EAST CAMERON TWP",
     "KULPMONT",
     "MARION HEIGHTS",
@@ -461,10 +465,12 @@ public class PASchuylkillCountyParser extends FieldProgramParser {
       "35", "ORWIGSBURG",
       "36", "WEST MAHONEY TWP",
       "37", "WEST PENN TWP",
+      "38", "ASHLAND",
       "41", "CRESSONA",
       "43", "FRACKVILLE",
       "52", "MINERSVILLE",
       "54", "BLYTHE TWP",
+      "55", "NEW RINGGOLD",
       "57", "POTTSVILLE",
       "58", "PINE GROVE",
       "62", "SAINT CLAIR",
