@@ -17,12 +17,13 @@ public class OHButlerCountyBParser extends FieldProgramParser {
 
   public OHButlerCountyBParser (String defCity, String defState) {
     super(defCity, defState,
-          "ADDRESS:ADDRCITYST! LOCATION_NAME:PLACE! CROSS_STREETS:X! CALL_TYPE:CALL! ADDITIONAL_CALL_TYPE:CALL/SDS! UNITS:UNIT! CALLER_NAME:NAME! CALLER_PHONE#:PHONE! PROQA_CHIEF_COMPLAINT:LINFO/N? PROQA_SUMMARY:LINFO/N? DETAILS:INFO/N! REPORT#:ID! END");
+          "ADDRESS:ADDRCITYST! LOCATION_NAME:PLACE! CROSS_STREETS:X! CALL_TYPE:CALL! ADDITIONAL_CALL_TYPE:CALL/SDS? UNITS:UNIT! " +
+              "CALLER_NAME:NAME? CALLER_PHONE#:PHONE? PROQA_CHIEF_COMPLAINT:LINFO/N? PROQA_SUMMARY:LINFO/N? DETAILS:INFO/N! REPORT_#:ID! CAD_#:ID/L? END");
   }
 
   @Override
   public String getFilter() {
-    return "no-reply@zuercherportal.com";
+    return "csquare@fairfield-city.org,centralsquare@westchesteroh.org,csquare@fairfield-city.org";
   }
 
   @Override
@@ -37,7 +38,7 @@ public class OHButlerCountyBParser extends FieldProgramParser {
       if (pt < 0) return false;
       body = body.substring(pt+1);
     }
-    body = body.replace(" REPORT #:", " REPORT#:");
+    body = body.replace(" REPORT # ", " REPORT #:");
     return super.parseMsg(body, data);
   }
 
