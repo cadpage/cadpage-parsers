@@ -44,12 +44,15 @@ public class MNWinonaCountyParser extends FieldProgramParser {
       if (field.equals("None")) return;
       Matcher match = APT_PTN.matcher(field);
       if (match.matches()) {
-        field = match.group(1);
-        String apt = match.group(2);
-        if (apt == null) apt = match.group(3);
+        String apt  = match.group(3);
+        if (apt == null) {
+          data.strPlace = append(data.strPlace, " - ", match.group(1));
+          apt = match.group(2);
+        }
         data.strApt = append(data.strApt, "-", apt);
+      } else {
+        data.strPlace = append(data.strPlace, " - ", field);
       }
-      data.strPlace = append(data.strPlace, " - ", field);
     }
 
     @Override
