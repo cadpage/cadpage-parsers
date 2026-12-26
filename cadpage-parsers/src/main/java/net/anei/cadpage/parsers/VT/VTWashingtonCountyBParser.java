@@ -18,20 +18,23 @@ public class VTWashingtonCountyBParser extends DispatchA71Parser {
   }
 
   @Override
+  protected boolean parseMsg(String subject, String body, Data data) {
+    body = body.replace('\u2028', '\n');
+    return super.parseMsg(subject, body, data);
+  }
+
+  @Override
   public Field getField(String name) {
     if (name.equals("INFO")) return new MyInfoField();
     return super.getField(name);
   }
 
-  private static final Pattern INFO_ID_PTN = Pattern.compile("(?:CALL|Run) ?#: *(.*?) *// *(.*)");
+  private static final Pattern INFO_ID_PTN = Pattern.compile("(?:CALL|Run) ?#:.*");
   protected class MyInfoField extends BaseInfoField {
     @Override
     public void parse(String field, Data data) {
       Matcher match = INFO_ID_PTN.matcher(field);
-      if (match.matches()) {
-        data.strCallId = append(data.strCallId, "/", match.group(1));
-        field = match.group(2);
-      }
+      if (match.matches()) return;
       super.parse(field, data);
     }
 
