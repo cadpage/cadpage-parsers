@@ -4,17 +4,17 @@ import net.anei.cadpage.parsers.FieldProgramParser;
 import net.anei.cadpage.parsers.MsgInfo.Data;
 
 public class IDAdaCountyParser extends FieldProgramParser {
-  
+
   public IDAdaCountyParser() {
-    super("ADA COUNTY", "ID", 
-          "ID:ID! CALL:CALL! ADDR:ADDR! CITY:CITY! LAT:GPS1? LONG:GPS2? PRI:PRI! DATE:DATE! TIME:TIME! INFO:INFO/N+ UNIT:UNIT! END");
+    super("ADA COUNTY", "ID",
+        "CALL:CALL! ADDR:ADDR! CITY:CITY! X:X? MAPSCO:MAP? UNIT:UNIT! PRI:PRI! ID:ID! DATE:DATE! TIME:TIME! NATURE:CALL2/SDS? CH:CH? GPS:GPS? MAPLINK:SKIP! AUDIO:URL! INFO:INFO/N+ END");
   }
-  
+
   @Override
   public String getFilter() {
-    return "cad@gocai.com,active911@co.gem.id.us,dispatch@co.fremont.id.us";
+    return "probablytaylors@gmail.com";
   }
-  
+
   @Override
   protected boolean parseMsg(String body, Data data) {
     int pt = body.indexOf("\n\n");
@@ -22,4 +22,19 @@ public class IDAdaCountyParser extends FieldProgramParser {
     return parseFields(body.split("\n"), data);
   }
 
+  @Override
+  public Field getField(String name) {
+    if (name.equals("DATE")) return new DateField("\\d\\d?/\\d\\d?/\\d{4}", true);
+    if (name.equals("TIME")) return new TimeField("\\d\\d:\\d\\d:\\d\\d", true);
+    if (name.equals("CALL2")) return new MyCall2Field();
+    return super.getField(name);
+  }
+
+  private class MyCall2Field extends CallField {
+    @Override
+    public void parse(String field, Data data) {
+      if (data.strCall.contains(field)) return;
+      super.parse(field, data);
+    }
+  }
 }
