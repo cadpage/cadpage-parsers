@@ -2649,6 +2649,7 @@ public class Active911ParserTable {
       "US/SC/EdgefieldCounty",            "SCEdgefieldCounty",
       "US/SC/FairfieldCounty",            "SCFairfieldCounty",
       "US/SC/FountainInn",                "SCGreenvilleCountyE",
+      "US/SC/GanttFire",                  "SCGreenvilleCountyE",
       "US/SC/GeorgetownCounty",           "SCGeorgetownCounty",
       "US/SC/GreenvilleCounty",           "SCGreenvilleCountyE",
       "US/SC/GreenvilleCountyCAD",        "SCGreenvilleCountyE",
