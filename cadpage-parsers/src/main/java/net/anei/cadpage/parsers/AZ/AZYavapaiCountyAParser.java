@@ -15,26 +15,27 @@ public class AZYavapaiCountyAParser extends FieldProgramParser {
   public AZYavapaiCountyAParser() {
     super(CITY_CODES, "YAVAPAI COUNTY", "AZ",
            "CT:ADDR/S0C! BOX:BOX! ( DUE:UNIT! | CANCEL:CANCEL! )");
+    setupCallList(CALL_LIST);
     setupMultiWordStreets(MWORD_STREET_LIST);
     addInvalidWords("Y");
   }
-  
+
   @Override
   public String getFilter() {
     return "@sedonafire.org";
   }
-  
+
   @Override
   public int getMapFlags() {
     return MAP_FLG_SUPPR_LA;
   }
-  
+
   @Override
   public Field getField(String name) {
     if (name.equals("CANCEL")) return new MyCancelField();
     return super.getField(name);
   }
-  
+
   private class MyCancelField extends UnitField {
     @Override
     public void parse(String field, Data data) {
@@ -42,7 +43,27 @@ public class AZYavapaiCountyAParser extends FieldProgramParser {
       super.parse(field, data);
     }
   }
-  
+
+  private static final String[] CALL_LIST = new String[] {
+      "CANCEL - EMS E BABY CHOKING",
+      "CANCEL - RESD",
+      "CANCEL - STILL",
+      "EMS",
+      "EMS C 89 YOM SICK PER",
+      "EMS C ABD PAIN / 84 Y",
+      "EMS D BREATHING PROB",
+      "EMS D FALL PATIENT I",
+      "EMS E",
+      "EMS E BABY CHOKING",
+      "EMS E UNC PERSON",
+      "EMS UNC PERSON",
+      "RESD",
+      "SPEC INVALID ASSIST",
+      "SPEC SNAKE REMOVAL",
+      "STILL",
+      "STILL RED MONTE CARLO MP305-I17NB",
+  };
+
   private static final Properties CITY_CODES = buildCodeTable(new String[]{
       "AG",   "AGUILA",
       "ASHF", "ASH FORK",
@@ -108,7 +129,7 @@ public class AZYavapaiCountyAParser extends FieldProgramParser {
       "YAVA", "YAVA",
       "YAVC", "YAVAPAI COUNTY",
   });
-  
+
   private static final String[] MWORD_STREET_LIST = new String[]{
       "CHERRY CREEK",
       "MIDDLE VERDE",

@@ -710,7 +710,7 @@ public class Active911ParserTable {
       "US/IL/AvaVFD",                     "ILJacksonCounty",
       "US/IL/BooneCounty",                "ILBooneCounty",
       "US/IL/CalComm911",                 "ILCookCountyL",
-      "US/IL/CentralDupageHospital",      "ILDupPageCountyE",
+      "US/IL/CentralDupageHospital",      "ILDuPageCountyE",
       "US/IL/ChicagoHeights",             "ILCookCountyH",
       "US/IL/ChristianCounty",            "ILChristianCounty",
       "US/IL/CityofColumbia",             "ILColumbia",

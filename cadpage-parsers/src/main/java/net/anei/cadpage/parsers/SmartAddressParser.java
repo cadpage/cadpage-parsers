@@ -1329,7 +1329,7 @@ public abstract class SmartAddressParser extends MsgParser {
       if (!isFlagSet(FLAG_ONLY_CROSS)) {
         if (parseGPSCoords(result, gpsCoords)) return result;
         result.status = STATUS_FULL_ADDRESS;
-        if (parseSimpleAddress(result)) return result;
+        if (parseSimpleAddress(sType, result)) return result;
       }
       result.status = STATUS_INTERSECTION;
       if (parseIntersection(result)) return result;
@@ -1465,7 +1465,7 @@ public abstract class SmartAddressParser extends MsgParser {
    * Look for the basic address looking like
    *     <number> <street name> <street suffix>
    */
-  private boolean parseSimpleAddress(Result result) {
+  private boolean parseSimpleAddress(StartType sType, Result result) {
 
     result.reset(startAddress);
     boolean padField = isFlagSet(FLAG_ANY_PAD_FIELD);
@@ -1493,7 +1493,10 @@ public abstract class SmartAddressParser extends MsgParser {
               // Getting closer...
               // if the house number appears to be part of a numbered highway, bail out
               // Unless the previous word is "CO" which might be abbreviation for "COMPANY in the prefix data
-              if (findRevNumberedHwy(start, sAddr) < 0 || tokens[sAddr-1].equalsIgnoreCase("CO")) {
+              // or an upper case I in a preceeding call description
+              if (findRevNumberedHwy(start, sAddr) < 0 ||
+                  tokens[sAddr-1].equalsIgnoreCase("CO") ||
+                  sType == StartType.START_CALL && tokens[sAddr-1].equals("I")) {
 
                 // If the house numbered is followed by a numbered road suffix
                 // this starts looking chancy.  But more analysis is needed.
@@ -1583,7 +1586,7 @@ public abstract class SmartAddressParser extends MsgParser {
           if (tmp > sAddr) {
             int saveStartAddress =  startAddress;
             startAddress = tmp;
-            if (parseSimpleAddress(result)) return true;
+            if (parseSimpleAddress(sType, result)) return true;
             startAddress = saveStartAddress;
           }
         }
