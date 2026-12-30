@@ -1623,7 +1623,7 @@ public class Active911ParserTable {
       "US/MO/PemiscotCounty",             "MOPemiscotCounty",
       "US/MO/PerryCounty",                "MOPerryCounty",
       "US/MO/PerryvillePolice",           "MOPerryCounty",
-      "US/MO/PikeCounty",                 "MOPikeCountyB",
+      "US/MO/PikeCounty",                 "MOPikeCountyA,MOPikeCountyB",
       "US/MO/PikeCountyIncLog",           "MOPikeCountyB",
       "US/MO/PilotKnobFPD",               "MOStFrancoisCountyB",
       "US/MO/PittsburgFD",                "MOHickoryCounty",

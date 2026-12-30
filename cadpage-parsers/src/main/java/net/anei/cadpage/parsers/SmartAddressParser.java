@@ -238,6 +238,11 @@ public abstract class SmartAddressParser extends MsgParser {
    */
   public static final int FLAG_ACCEPT_COMMA = 0x40000000;
 
+  /**
+   * Flag indicating only naked street names should be returned
+   */
+  public static final int FLAG_ONLY_STREET = 0x80000000;
+
   // Flag combination that indicates we are processing some kind of pad field
   // Rechecking the apt is treated as a flavor of pad field
   private static final int FLAG_ANY_PAD_FIELD = FLAG_PAD_FIELD | FLAG_PAD_FIELD_EXCL_CITY | FLAG_RECHECK_APT;
@@ -1318,15 +1323,17 @@ public abstract class SmartAddressParser extends MsgParser {
 
     // We have a number of basic patters that we will recognize
     // Try each one until we find one that works
-    result.status = STATUS_TRIVIAL;
-    if (parseTrivialAddress(result, false, false)) return result;
-    if (!isFlagSet(FLAG_ONLY_CROSS)) {
-      if (parseGPSCoords(result, gpsCoords)) return result;
-      result.status = STATUS_FULL_ADDRESS;
-      if (parseSimpleAddress(result)) return result;
+    if (!isFlagSet(FLAG_ONLY_STREET)) {
+      result.status = STATUS_TRIVIAL;
+      if (parseTrivialAddress(result, false, false)) return result;
+      if (!isFlagSet(FLAG_ONLY_CROSS)) {
+        if (parseGPSCoords(result, gpsCoords)) return result;
+        result.status = STATUS_FULL_ADDRESS;
+        if (parseSimpleAddress(result)) return result;
+      }
+      result.status = STATUS_INTERSECTION;
+      if (parseIntersection(result)) return result;
     }
-    result.status = STATUS_INTERSECTION;
-    if (parseIntersection(result)) return result;
     result.status = STATUS_STREET_NAME;
     if (parseNakedRoad(result)) {
       // If the naked road pattern detected an implied intersection symbol
@@ -1815,7 +1822,6 @@ public abstract class SmartAddressParser extends MsgParser {
    */
   private boolean parseNakedRoad(Result result) {
 
-    result.reset(startAddress);
     boolean atStart = false;
     boolean padField = isFlagSet(FLAG_ANY_PAD_FIELD);
 
@@ -1825,214 +1831,231 @@ public abstract class SmartAddressParser extends MsgParser {
     // street following this one.
     boolean followingRoad = isFlagSet(FLAG_IMPLIED_INTERSECT|FLAG_CROSS_FOLLOWS);
 
-    // If address starts at beginning of field, find end of address and
-    // Don't have to look for city because we wouldn't be here if both startAddr
-    // and city was found
+    // We have to do some special processing to pass over street names if we
+    // are looking for one that is anchored at end of the field
+    boolean anchorEnd = isFlagSet(FLAG_ANCHOR_END) && startAddress < 0;
+    int start = startNdx;
+    int ndx = start;
+    do {
 
-    int sAddr, ndx;
-    if (startAddress >= 0) {
-      sAddr = ndx = startAddress;
-      ndx = findRoadEnd(ndx, 0, true, followingRoad);
-      if (ndx < 0) return false;
+      result.reset(startAddress);
 
-      // A number followed by a connector is considered to be a street
-      // name in most contexts.  But not here
-      if (ndx - sAddr == 1 && isType(sAddr, ID_NUMBER)) return false;
-    }
+      // If address starts at beginning of field, find end of address and
+      // Don't have to look for city because we wouldn't be here if both startAddr
+      // and city was found
 
-    // Otherwise, scan forward looking for a <road-sfx>
-    //            that isn't the start of a <route-pfx> <number> combination
-    // or number preceded by a <route-pfx>
-    // or an ambiguous <road-sfx> followed by a second <road-sfx>
-    else {
-      int start = startNdx;
-      ndx = start;
-      boolean found = false;
-      int failStart = -1;
-      int failEnd = -1;
-      while (true) {
+      int sAddr;
+      if (startAddress >= 0) {
+        sAddr = ndx = startAddress;
+        ndx = findRoadEnd(ndx, 0, true, followingRoad);
+        if (ndx < 0) return false;
 
-        // See if there is a naked cross street name here.  Finding one doesn't
-        // immediately return that result, but it defines the fallback result
-        // we will use if something better doesn't come along.
-        if (failStart < 0 && isFlagSet(FLAG_ONLY_CROSS)) {
-          failEnd = mWordCrossStreetsFwd.findEndSequence(ndx);
-          if (failEnd >= 0) failStart = ndx;
-        }
+        // A number followed by a connector is considered to be a street
+        // name in most contexts.  But not here
+        if (ndx - sAddr == 1 && isType(sAddr, ID_NUMBER)) return false;
+      }
 
-        // See if we have a special street name
-        if (mWordSpecialFwd != null) {
-          int tmp = mWordSpecialFwd.findEndSequence(ndx);
-          if (tmp >= 0) {
-            found = true;
-            sAddr = ndx;
-            ndx = tmp-1;
-            break;
+      // Otherwise, scan forward looking for a <road-sfx>
+      //            that isn't the start of a <route-pfx> <number> combination
+      // or number preceded by a <route-pfx>
+      // or an ambiguous <road-sfx> followed by a second <road-sfx>
+      else {
+        boolean found = false;
+        int failStart = -1;
+        int failEnd = -1;
+        while (true) {
+
+          // See if there is a naked cross street name here.  Finding one doesn't
+          // immediately return that result, but it defines the fallback result
+          // we will use if something better doesn't come along.
+          if (failStart < 0 && isFlagSet(FLAG_ONLY_CROSS)) {
+            failEnd = mWordCrossStreetsFwd.findEndSequence(ndx);
+            if (failEnd >= 0) failStart = ndx;
           }
-        }
 
-        // See if we have a multi-word street match
-        if (mWordStreetsFwd != null) {
-          int tmp = mWordStreetsFwd.findEndSequence(ndx);
-          if (tmp > ndx+1) {
-
-            // If followed by a road suffix, this is what we are looking for
-            if (isRoadSuffix(tmp)) {
+          // See if we have a special street name
+          if (mWordSpecialFwd != null) {
+            int tmp = mWordSpecialFwd.findEndSequence(ndx);
+            if (tmp >= 0) {
               found = true;
               sAddr = ndx;
-              ndx = tmp;
+              ndx = tmp-1;
+              break;
+            }
+          }
+
+          // See if we have a multi-word street match
+          if (mWordStreetsFwd != null) {
+            int tmp = mWordStreetsFwd.findEndSequence(ndx);
+            if (tmp > ndx+1) {
+
+              // If followed by a road suffix, this is what we are looking for
+              if (isRoadSuffix(tmp)) {
+                found = true;
+                sAddr = ndx;
+                ndx = tmp;
+                break;
+              }
+
+              // Otherwise, use it as the failure fallback
+              else if (failStart < 0 && isFlagSet(FLAG_OPT_STREET_SFX|FLAG_NO_STREET_SFX)) {
+                failStart = ndx;
+                failEnd = tmp;
+              }
+            }
+          }
+
+          // The rest of the checks can only happen after we have passed at least
+          // one token
+          if (ndx > start) {
+
+            sAddr = ndx - 1;
+            if (ndx >= tokens.length) break;
+            if (isType(ndx, ID_CROSS_STREET)) break;
+            if (atStart) {
+              start = sAddr = ndx;
+              ndx = findRoadEnd(sAddr, 0, true);
+              ndx--;
+              if (ndx >= 0) found = true;
               break;
             }
 
-            // Otherwise, use it as the failure fallback
-            else if (failStart < 0 && isFlagSet(FLAG_OPT_STREET_SFX|FLAG_NO_STREET_SFX)) {
-              failStart = ndx;
-              failEnd = tmp;
-            }
-          }
-        }
+            if (isRoadSuffix(ndx) && !isType(sAddr, ID_NOT_ADDRESS|ID_NOT_STREET_NAME) &&
+                findConnector(sAddr)<0 && !isType(sAddr, ID_MILE_MARKER)) {
+              boolean startHwy = checkNumberedHwy(ndx) ||
+                                 ndx > start && findNumberedHwy(ndx-1) >= 0 ||
+                                 (isType(ndx, ID_AMBIG_ROAD_SFX) && (isRoadSuffix(ndx+1)));
 
-        // The rest of the checks can only happen after we have passed at least
-        // one token
-        if (ndx > start) {
-
-          sAddr = ndx - 1;
-          if (ndx >= tokens.length) break;
-          if (isType(ndx, ID_CROSS_STREET)) break;
-          if (atStart) {
-            start = sAddr = ndx;
-            ndx = findRoadEnd(sAddr, 0, true);
-            ndx--;
-            if (ndx >= 0) found = true;
-            break;
-          }
-
-          if (isRoadSuffix(ndx) && !isType(sAddr, ID_NOT_ADDRESS|ID_NOT_STREET_NAME) &&
-              findConnector(sAddr)<0 && !isType(sAddr, ID_MILE_MARKER)) {
-            boolean startHwy = checkNumberedHwy(ndx) ||
-                               ndx > start && findNumberedHwy(ndx-1) >= 0 ||
-                               (isType(ndx, ID_AMBIG_ROAD_SFX) && (isRoadSuffix(ndx+1)));
-
-            // If street suffix was ST, see if it might be the beginning of a street name
-            // Don't do this if we are looking for an implied intersection
-            if (!startHwy && !followingRoad && isType(ndx, ID_ST)) {
-              if (!isType(ndx+1, ID_DIRECTION)) {
-                int sEnd = findRoadEnd(ndx, 0, true);
-                if (sEnd > 0) {
-                  found = true;
-                  sAddr = ndx;
-                  ndx = sEnd-1;
-                  break;
+              // If street suffix was ST, see if it might be the beginning of a street name
+              // Don't do this if we are looking for an implied intersection
+              if (!startHwy && !followingRoad && isType(ndx, ID_ST)) {
+                if (!isType(ndx+1, ID_DIRECTION)) {
+                  int sEnd = findRoadEnd(ndx, 0, true);
+                  if (sEnd > 0) {
+                    found = true;
+                    sAddr = ndx;
+                    ndx = sEnd-1;
+                    break;
+                  }
                 }
               }
+
+              // OK, this is a legitimate street suffix
+              // Check the multiple word street list to find the start of the
+              // street name.  If not found, assume a one word street name.
+              if (!startHwy) {
+                found = true;
+
+                // Assume one word street name, unless first word is an ambiguous suffix
+                // in which case we keep expanding the street name
+                while (sAddr > start && findConnector(sAddr-1)<0 && isAmbigRoadSuffix(sAddr)) {
+                  sAddr--;
+                }
+                break;
+              }
             }
 
-            // OK, this is a legitimate street suffix
-            // Check the multiple word street list to find the start of the
-            // street name.  If not found, assume a one word street name.
-            if (!startHwy) {
+            int tmp = findRevNumberedHwy(start, ndx);
+            if (tmp >= 0) {
+              sAddr = tmp;
               found = true;
-
-              // Assume one word street name, unless first word is an ambiguous suffix
-              // in which case we keep expanding the street name
-              while (sAddr > start && findConnector(sAddr-1)<0 && isAmbigRoadSuffix(sAddr)) {
-                sAddr--;
-              }
               break;
             }
           }
 
-          int tmp = findRevNumberedHwy(start, ndx);
-          if (tmp >= 0) {
-            sAddr = tmp;
+          if (isRoadToken(ndx)) {
+            sAddr = ndx;
             found = true;
             break;
           }
+          ndx++;
         }
 
-        if (isRoadToken(ndx)) {
-          sAddr = ndx;
-          found = true;
-          break;
+        // When we break out of this loop, see if we found a real street name
+        // If we didn't, see if there is a fallback street name we can return
+        // otherwise fail
+
+        // We reset anchorEnd to keep the logic from looping back to look for
+        // something we already know is not there.
+        if (!found) {
+          if (failStart < 0) return false;
+          sAddr = failStart;
+          ndx = failEnd;
+          anchorEnd = false;
         }
-        ndx++;
+
+        else {
+
+          // If the previous token is a direction, back up one more to include that.
+          sAddr = stretchRoadPrefix(start, sAddr);
+
+          // increment end pointer past the road terminator
+          // and possibly over a trailing direction
+          ndx++;
+          ndx = bumpTrailingDir(sAddr, ndx, followingRoad);
+        }
+        result.startField.end(atStart ? sAddr-1 : sAddr);
       }
 
-      // When we break out of this loop, see if we found a real street name
-      // If we didn't, see if there is a fallback street name we can return
-      // otherwise fail
-      if (!found) {
-        if (failStart < 0) return false;
-        sAddr = failStart;
-        ndx = failEnd;
-      }
+      // When we get here,
+      // sAddr points to beginning of address
+      // ndx points past the end of the road
 
-      else {
+      // We have a naked road parse
+      result.addressField = new FieldSpec(sAddr, ndx);
+      result.endAll = ndx;
 
-        // If the previous token is a direction, back up one more to include that.
-        sAddr = stretchRoadPrefix(start, sAddr);
+      // If we are looking for implied intersection markers see if we can
+      // find another street name immediately following this one.  If we can
+      // then set the implied & column to the end of the first street and set
+      // the end of the address field to the end of the second street.
+      if (isFlagSet(FLAG_IMPLIED_INTERSECT)) {
 
-        // increment end pointer past the road terminator
-        // and possibly over a trailing direction
-        ndx++;
-        ndx = bumpTrailingDir(sAddr, ndx, followingRoad);
-      }
-      result.startField.end(atStart ? sAddr-1 : sAddr);
-    }
+        // if a street connector or mile marker follows the road name
+        // do not insert an ampersand here
+        int mark = result.endAll;
+        if (!isType(mark, ID_MILE_MARKER) && findConnector(mark)<0) {
 
-    // When we get here,
-    // sAddr points to beginning of address
-    // ndx points past the end of the road
+          if (!padField && parseAddressToCity(sAddr, ndx, result)) {
+            if (ndx < result.addressField.fldEnd) {
 
-    // We have a naked road parse
-    result.addressField = new FieldSpec(sAddr, ndx);
-    result.endAll = ndx;
-
-    // If we are looking for implied intersection markers see if we can
-    // find another street name immediately following this one.  If we can
-    // then set the implied & column to the end of the first street and set
-    // the end of the address field to the end of the second street.
-    if (isFlagSet(FLAG_IMPLIED_INTERSECT)) {
-
-      // if a street connector or mile marker follows the road name
-      // do not insert an ampersand here
-      int mark = result.endAll;
-      if (!isType(mark, ID_MILE_MARKER) && findConnector(mark)<0) {
-
-        if (!padField && parseAddressToCity(sAddr, ndx, result)) {
-          if (ndx < result.addressField.fldEnd) {
-
-            // We are treating the second part as a street name, and might or might
-            // not have previously recognized it as such.  If we did not, we might have
-            // attached an ambiguous direction to the first street when we really want
-            // to attach it to the second street
-            if (isType(mark-1, ID_DIRECTION) && !isType(mark, ID_DIRECTION)) {
-              if (isFlagSet(FLAG_ALLOW_DUAL_DIRECTIONS) || !isType(result.addressField.fldEnd-1, ID_DIRECTION)) {
-                if (!isFlagSet(isType(mark-1, ID_PURE_DIRECTION) ? FLAG_PREF_TRAILING_SIMPLE_DIR : FLAG_PREF_TRAILING_BOUND)) {
-                  mark--;
+              // We are treating the second part as a street name, and might or might
+              // not have previously recognized it as such.  If we did not, we might have
+              // attached an ambiguous direction to the first street when we really want
+              // to attach it to the second street
+              if (isType(mark-1, ID_DIRECTION) && !isType(mark, ID_DIRECTION)) {
+                if (isFlagSet(FLAG_ALLOW_DUAL_DIRECTIONS) || !isType(result.addressField.fldEnd-1, ID_DIRECTION)) {
+                  if (!isFlagSet(isType(mark-1, ID_PURE_DIRECTION) ? FLAG_PREF_TRAILING_SIMPLE_DIR : FLAG_PREF_TRAILING_BOUND)) {
+                    mark--;
+                  }
                 }
               }
-            }
 
-            // Set the ampersand insert point
-            result.insertAmp = mark;
+              // Set the ampersand insert point
+              result.insertAmp = mark;
+            }
+            return true;
           }
-          return true;
-        }
-        ndx = findRoadEnd(ndx, 0);
-        if (ndx >= 0) {
-          result.insertAmp = result.endAll;
-          result.addressField.end(ndx);
-          result.endAll = ndx;
+          ndx = findRoadEnd(ndx, 0);
+          if (ndx >= 0) {
+            result.insertAmp = result.endAll;
+            result.addressField.end(ndx);
+            result.endAll = ndx;
+          }
         }
       }
-    }
 
-    // See if we can parse out to a city
-    if (!padField && parseAddressToCity(sAddr, result.endAll, result)) return true;
+      // See if we can parse out to a city
+      if (!padField && parseAddressToCity(sAddr, result.endAll, result)) return true;
 
-    // Nope, see if we can find some trailing data
-    return parseTrailingData(result);
+      // Nope, see if we can find some trailing data
+      if (parseTrailingData(result)) return true;
+
+      // That does it, unless we are searching for a street name anchored at the end
+      // in which case we will loop back and keep looking.
+    } while (anchorEnd);
+
+    return false;
   }
 
   /**
