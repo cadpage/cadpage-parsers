@@ -1467,154 +1467,159 @@ public abstract class SmartAddressParser extends MsgParser {
    */
   private boolean parseSimpleAddress(StartType sType, Result result) {
 
-    result.reset(startAddress);
     boolean padField = isFlagSet(FLAG_ANY_PAD_FIELD);
+    boolean anchorEnd = isFlagSet(FLAG_ANCHOR_END);
 
     // Start looking through the address for a starting house number
     int start = startAddress >= 0 ? startAddress : startNdx;
     int sAddr = start;
-    int sEnd = -1;
     boolean locked = false;
     while (true) {
+      result.reset(startAddress);
+      int sEnd = -1;
       while (true) {
-        if (sAddr >= tokens.length) return false;
-        if (isType(sAddr, ID_CROSS_STREET)) return false;
+        while (true) {
+          if (sAddr >= tokens.length) return false;
+          if (isType(sAddr, ID_CROSS_STREET)) return false;
 
-        // See if this token looks like a house number, and is not followed by an invalid address token or a connector
-        if (isHouseNumber(sAddr) && !isType(sAddr+1, ID_NOT_ADDRESS | ID_NUMBER_SUFFIX | ID_CROSS_STREET | ID_APT) && findConnector(sAddr+1)<0) {
+          // See if this token looks like a house number, and is not followed by an invalid address token or a connector
+          if (isHouseNumber(sAddr) && !isType(sAddr+1, ID_NOT_ADDRESS | ID_NUMBER_SUFFIX | ID_CROSS_STREET | ID_APT) && findConnector(sAddr+1)<0) {
 
-          // And is not followed by another number, unless that number is followed by a numbered road suffix
-          if (!isHouseNumber(sAddr+1) || isType(sAddr+2, ID_NUMBERED_ROAD_SFX)) {
+            // And is not followed by another number, unless that number is followed by a numbered road suffix
+            if (!isHouseNumber(sAddr+1) || isType(sAddr+2, ID_NUMBERED_ROAD_SFX)) {
 
-            // And is not preceded by a relational operator
-            // or preceded or followed by a mile marker symbol
-            if (!isType(sAddr+1, ID_MILE_MARKER) && (sAddr == 0 || ! isType(sAddr-1, ID_RELATION | ID_MILE_MARKER))) {
+              // And is not preceded by a relational operator
+              // or preceded or followed by a mile marker symbol
+              if (!isType(sAddr+1, ID_MILE_MARKER) && (sAddr == 0 || ! isType(sAddr-1, ID_RELATION | ID_MILE_MARKER))) {
 
-              // Getting closer...
-              // if the house number appears to be part of a numbered highway, bail out
-              // Unless the previous word is "CO" which might be abbreviation for "COMPANY in the prefix data
-              // or an upper case I in a preceeding call description
-              if (findRevNumberedHwy(start, sAddr) < 0 ||
-                  tokens[sAddr-1].equalsIgnoreCase("CO") ||
-                  sType == StartType.START_CALL && tokens[sAddr-1].equals("I")) {
+                // Getting closer...
+                // if the house number appears to be part of a numbered highway, bail out
+                // Unless the previous word is "CO" which might be abbreviation for "COMPANY in the prefix data
+                // or an upper case I in a preceeding call description
+                if (findRevNumberedHwy(start, sAddr) < 0 ||
+                    tokens[sAddr-1].equalsIgnoreCase("CO") ||
+                    sType == StartType.START_CALL && tokens[sAddr-1].equals("I")) {
 
-                // If the house numbered is followed by a numbered road suffix
-                // this starts looking chancy.  But more analysis is needed.
-                if (isType(sAddr+1, ID_NUMBERED_ROAD_SFX)) {
+                  // If the house numbered is followed by a numbered road suffix
+                  // this starts looking chancy.  But more analysis is needed.
+                  if (isType(sAddr+1, ID_NUMBERED_ROAD_SFX)) {
 
-                  // If the numbered road suffix is actually the start of a numbered highway name, we are good to go
-                  sEnd = findNumberedHwy(sAddr+1);
-                  if (sEnd >= 0) {
-                    sEnd++;
-                    sEnd = bumpTrailingDir(sAddr+1, sEnd);
-                    break;
-                  }
+                    // If the numbered road suffix is actually the start of a numbered highway name, we are good to go
+                    sEnd = findNumberedHwy(sAddr+1);
+                    if (sEnd >= 0) {
+                      sEnd++;
+                      sEnd = bumpTrailingDir(sAddr+1, sEnd);
+                      break;
+                    }
 
-                  // If the numbered road suffix is ST, see if it is actually the start
-                  // of a street name named after saint.  if it is, we are good to go
-                  if (isType(sAddr+1, ID_ST)) {
-                    if (!isType(sAddr+2, ID_DIRECTION)) {
-                      sEnd = findRoadEnd(sAddr+1, 1);
-                      if (sEnd > 0) {
+                    // If the numbered road suffix is ST, see if it is actually the start
+                    // of a street name named after saint.  if it is, we are good to go
+                    if (isType(sAddr+1, ID_ST)) {
+                      if (!isType(sAddr+2, ID_DIRECTION)) {
+                        sEnd = findRoadEnd(sAddr+1, 1);
+                        if (sEnd > 0) {
 
-                        // Unless the implied intesection flag is set, in which case
-                        // this only works if the street name is a defined saint name
-                        if (!isFlagSet(FLAG_IMPLIED_INTERSECT) ||
-                            isType(sAddr+2, ID_SAINT)) break;
+                          // Unless the implied intesection flag is set, in which case
+                          // this only works if the street name is a defined saint name
+                          if (!isFlagSet(FLAG_IMPLIED_INTERSECT) ||
+                              isType(sAddr+2, ID_SAINT)) break;
+                        }
                       }
                     }
+
+                    // Last chance, see if this is an identified special street name
+                    sEnd = findSpecialRoadEnd(sAddr+1);
+                    if (sEnd > 0) break;
+
+                    // Otherwise, this has been confirmed as a legitimate numbered road suffix following
+                    // the house number which is a show stopper
+                    return false;
                   }
-
-                  // Last chance, see if this is an identified special street name
-                  sEnd = findSpecialRoadEnd(sAddr+1);
-                  if (sEnd > 0) break;
-
-                  // Otherwise, this has been confirmed as a legitimate numbered road suffix following
-                  // the house number which is a show stopper
-                  return false;
+                  break;
                 }
-                break;
               }
             }
           }
+
+          // Not a house  number.  If the start address field is locked, bail out
+          if (startAddress >= 0 || locked) return false;
+
+          // Otherwise move on to the next token
+          // If we encounter a flexible @ sign, lock in the start of the address field
+          sAddr++;
         }
 
-        // Not a house  number.  If the start address field is locked, bail out
-        if (startAddress >= 0 || locked) return false;
+        // OK, we found a house number!!
+        // sAddr points to the house number
+        // sEnd points to end of street name if identified, or -1 if not.
 
-        // Otherwise move on to the next token
-        // If we encounter a flexible @ sign, lock in the start of the address field
+        // If we found a city beyond this start point, just use that as the terminator
+        int sTmp = sEnd;
+        if (sTmp < 0) {
+          sTmp = sAddr+2;
+          if (isType(sTmp-1, ID_DIRECTION)) sTmp++;
+        }
+        if (! padField && parseAddressToCity(sAddr, sTmp, result)) {
+
+          // if FLAG_ANCHOR_END is set, an apt number in front of the trailing city name
+          // will be mistakenly interpreted as a regular address.  So we need to check to
+          // make sure that is not accepted
+          if (sEnd < 0 && result.cityField == null &&
+              findEndCity(sAddr+1) == tokens.length) return false;
+          if (locked && result.startField != null) result.startField.fldEnd--;
+          return true;
+        }
+
+        // Otherwise, see if we can find a road starting from the next token
+        // In general, we would search for a non-strict road end here.  But doing so may
+        // preempt better matches from some of the other parsers.  So will make a strict
+        // check here, and catch non-strict road termination results in the fallback parser
+        if (sEnd < 0) sEnd = findRoadEnd(sAddr+1, 2, true);
+        if (sEnd > 0) {
+
+          // We found one.  But before accepting it lets check for one
+          // particular special case.  If the start address position is not locked
+          // and the road suffix that ended this address also happens to be a
+          // numbered route prefix, the see if we can get a better address
+          // match treating treating that as a number route prefix
+          if (startAddress < 0 && isType(sEnd-1, ID_ROUTE_PFX)) {
+            int tmp = sEnd-2;
+            while (tmp > 0 && isType(tmp, ID_DIRECTION)) tmp--;
+            if (tmp > sAddr) {
+              int saveStartAddress =  startAddress;
+              startAddress = tmp;
+              if (parseSimpleAddress(sType, result)) return true;
+              startAddress = saveStartAddress;
+            }
+          }
+
+          // Not problem, this will be the end of the address
+          break;
+        }
+
+        // This isn't what we are looking for
+        // Increment the search index and look for something else
         sAddr++;
       }
 
-      // OK, we found a house number!!
-      // sAddr points to the house number
-      // sEnd points to end of street name if identified, or -1 if not.
+      // We have found what we need to have found and we are going
+      // to be successful
+      result.addressField = new FieldSpec(sAddr, sEnd);
+      if (result.startField != null) result.startField.optionalEnd(locked ? sAddr-1 : sAddr);
+      result.endAll = sEnd;
 
-      // If we found a city beyond this start point, just use that as the terminator
-      int sTmp = sEnd;
-      if (sTmp < 0) {
-        sTmp = sAddr+2;
-        if (isType(sTmp-1, ID_DIRECTION)) sTmp++;
-      }
-      if (! padField && parseAddressToCity(sAddr, sTmp, result)) {
-
-        // if FLAG_ANCHOR_END is set, an apt number in front of the trailing city name
-        // will be mistakenly interpreted as a regular address.  So we need to check to
-        // make sure that is not accepted
-        if (sEnd < 0 && result.cityField == null &&
-            findEndCity(sAddr+1) == tokens.length) return false;
-        if (locked && result.startField != null) result.startField.fldEnd--;
-        return true;
+      // Special case - simple address can have intersection marker followed by
+      // cross stream info.  But it has to be a real 1 token marker.  We do
+      // not accept "N OF" type connectors here
+      int tmp = findConnector(sEnd);
+      if (tmp == sEnd+1) {
+        findCrossStreetEnd(tmp, false, result);
       }
 
-      // Otherwise, see if we can find a road starting from the next token
-      // In general, we would search for a non-strict road end here.  But doing so may
-      // preempt better matches from some of the other parsers.  So will make a strict
-      // check here, and catch non-strict road termination results in the fallback parser
-      if (sEnd < 0) sEnd = findRoadEnd(sAddr+1, 2, true);
-      if (sEnd > 0) {
-
-        // We found one.  But before accepting it lets check for one
-        // particular special case.  If the start address position is not locked
-        // and the road suffix that ended this address also happens to be a
-        // numbered route prefix, the see if we can get a better address
-        // match treating treating that as a number route prefix
-        if (startAddress < 0 && isType(sEnd-1, ID_ROUTE_PFX)) {
-          int tmp = sEnd-2;
-          while (tmp > 0 && isType(tmp, ID_DIRECTION)) tmp--;
-          if (tmp > sAddr) {
-            int saveStartAddress =  startAddress;
-            startAddress = tmp;
-            if (parseSimpleAddress(sType, result)) return true;
-            startAddress = saveStartAddress;
-          }
-        }
-
-        // Not problem, this will be the end of the address
-        break;
-      }
-
-      // This isn't what we are looking for
-      // Increment the search index and look for something else
+      if (parseTrailingData(result)) return true;
+      if (!anchorEnd) return false;
       sAddr++;
     }
-
-    // We have found what we need to have found and we are going
-    // to be successful
-    result.addressField = new FieldSpec(sAddr, sEnd);
-    if (result.startField != null) result.startField.optionalEnd(locked ? sAddr-1 : sAddr);
-    result.endAll = sEnd;
-
-    // Special case - simple address can have intersection marker followed by
-    // cross stream info.  But it has to be a real 1 token marker.  We do
-    // not accept "N OF" type connectors here
-    int tmp = findConnector(sEnd);
-    if (tmp == sEnd+1) {
-      findCrossStreetEnd(tmp, false, result);
-    }
-
-    return parseTrailingData(result);
   }
 
   /**

@@ -12,7 +12,7 @@ public class GAPierceCountyAParser extends SmartAddressParser {
 
   public GAPierceCountyAParser() {
     super(CITY_LIST, "PIERCE COUNTY", "GA");
-    setFieldList("ID CODE DATE TIME CALL PHONE ADDR APT CITY GPS");
+    setFieldList("ID CODE DATE TIME PLACE CALL PHONE ADDR APT CITY GPS");
     setupMultiWordStreets(MWORD_STREETS);
 
   }
@@ -58,6 +58,23 @@ public class GAPierceCountyAParser extends SmartAddressParser {
       parseAddress(StartType.START_ADDR, FLAG_ANCHOR_END, body.substring(match.end()), data);
     } else {
       parseAddress(StartType.START_CALL, FLAG_ANCHOR_END,  body, data);
+    }
+
+    String call = data.strCall;
+    int pt = call.indexOf("   ");
+    if (pt >= 0) {
+      data.strPlace = call.substring(0,pt);
+      call = call.substring(pt+3).trim();
+      if (call.startsWith(data.strAddress)) {
+        call = call.substring(data.strAddress.length()).trim();
+        call = stripFieldStart(call, data.strCity);
+      }
+      else if (!data.strCity.isEmpty()) {
+        String srch = ' ' + data.strCity + ' ';
+        pt = call.indexOf(srch);
+        if (pt >= 0) call = call.substring(pt+srch.length()).trim();
+      }
+      data.strCall = call;
     }
 
     return true;
