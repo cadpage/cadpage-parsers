@@ -1,6 +1,7 @@
 package net.anei.cadpage.parsers.KS;
 
 import net.anei.cadpage.parsers.MsgInfo.Data;
+import net.anei.cadpage.parsers.ReverseCodeSet;
 import net.anei.cadpage.parsers.CodeSet;
 import net.anei.cadpage.parsers.SmartAddressParser;
 
@@ -25,6 +26,7 @@ public class KSMiamiCountyAParser extends SmartAddressParser {
   private static final Pattern MASTER = Pattern.compile("Incident in progress (.*) (\\d{4}-\\d{6})");
   private static final Pattern CITY_ST_ZIP_PTN = Pattern.compile("([A-Z ]+), ([A-Z]{2})(?: \\d{5})?\\b *(.*)");
   private static final Pattern CITY_ZIP_PTN = Pattern.compile("([A-Z ]+) \\d{5}\\b *(.*)");
+  private static final Pattern X_BRK_PTN = Pattern.compile("\\(\\d+\\.\\d (?:miles|feet)\\)");
 
   @Override
   protected boolean parseMsg(String subject, String body, Data data) {
@@ -40,14 +42,19 @@ public class KSMiamiCountyAParser extends SmartAddressParser {
     parseAddress(StartType.START_CALL, FLAG_ANCHOR_END, callAddr.replace(" AT ", " & "), data);
     if (data.strAddress.isEmpty()) {
       data.strAddress = data.strCall;
-      data.strCall = "ALERT";
+      data.strCall = "";
     }
     else if (data.strCall.endsWith("/") || data.strCall.endsWith("&")) {
       data.strAddress = append(data.strCall.substring(0, data.strCall.length()-1).trim(), " & ", data.strAddress);
-      data.strCall = "ALERT";
+      data.strCall = "";
     }
-    else if (data.strCall.isEmpty()) {
-      data.strCall = "ALERT";
+
+    if (data.strCall.isEmpty()) {
+      String call = REV_CALL_LIST.getCode(cityX);
+      if (call != null) {
+        data.strCall = call;
+        cityX = stripFieldEnd(cityX, call);
+      }
     }
 
     if ((match = CITY_ST_ZIP_PTN.matcher(cityX)).matches()) {
@@ -65,15 +72,52 @@ public class KSMiamiCountyAParser extends SmartAddressParser {
     }
 
     if (!cityX.isEmpty()) {
-      String xExt = "";
-      int pt = cityX.lastIndexOf('(');
-      if (pt >= 0) {
-        xExt = cityX.substring(pt);
-        cityX = cityX.substring(0,pt).trim();
+      int pt1 = -1;
+      int pt2 = -1;
+      match = X_BRK_PTN.matcher(cityX);
+      while (match.find()) {
+        if (pt1 < 0) pt1 = match.start();
+        pt2 = match.end();
       }
-      parseAddress(StartType.START_PLACE, FLAG_ONLY_CROSS | FLAG_ANCHOR_END, cityX, data);
-      data.strCross = append(data.strCross, " ", xExt);
+      if (pt1 < 0) {
+        if (data.strCall.isEmpty()) {
+          parseAddress(StartType.START_PLACE, FLAG_ONLY_CROSS, cityX, data);
+          data.strCall = getLeft();
+          if (data.strCall.isEmpty() && data.strCross.isEmpty()) {
+            data.strCall = data.strPlace;
+            data.strPlace = "";
+          }
+        } else {
+          parseAddress(StartType.START_PLACE, FLAG_ONLY_CROSS | FLAG_ANCHOR_END, cityX, data);
+        }
+      } else {
+        if (data.strCall.isEmpty()) {
+          String call = cityX.substring(pt2).trim();
+          if (!call.startsWith("and ")) {
+            data.strCall = call;
+            cityX = cityX.substring(0, pt2);
+          } else {
+            call = call.substring(4).trim();
+            parseAddress(StartType.START_ADDR, FLAG_ONLY_CROSS, call, data);
+            data.strCross = "";
+            data.strCall = getLeft();
+            cityX = stripFieldEnd(cityX, data.strCall);
+          }
+        }
+
+        if (pt1 >= 0) {
+          String cross = cityX.substring(pt1);
+          cityX = cityX.substring(0,pt1).trim();
+          parseAddress(StartType.START_PLACE, FLAG_ONLY_CROSS | FLAG_ANCHOR_END, cityX, data);
+          data.strCross = append(data.strCross, " ", cross);
+        } else {
+
+          // Mismatched parens are not somethign we will try to deal with
+          data.strCross = cityX;
+        }
+      }
     }
+    if (data.strCall.isEmpty()) data.strCall = "ALERT";
     return true;
   }
 
@@ -97,7 +141,7 @@ public class KSMiamiCountyAParser extends SmartAddressParser {
       "STATE PARK CAMPGROUND"
   };
 
-  private static final CodeSet CALL_LIST = new CodeSet(new String[] {
+  private static final String[] CALL_LIST_BASE = new String[] {
       "911 MISDIAL / HANGUP",
       "ALARM CALL",
       "ALERT",
@@ -112,6 +156,7 @@ public class KSMiamiCountyAParser extends SmartAddressParser {
       "CIVIL MATTER",
       "CIVIL PAPER",
       "CIVIL STANDBY",
+      "CO DETECTOR (FIRE)",
       "DEBRIS IN ROADWAY",
       "DISTURBANCE",
       "EMS ASSIST",
@@ -123,6 +168,7 @@ public class KSMiamiCountyAParser extends SmartAddressParser {
       "GAS LEAK (FIRE)",
       "GRASS FIRE (FIRE)",
       "HARASSMENT",
+      "HAZMAT (FIRE)",
       "HOUSE FIRE",
       "INJURY ACCIDENT (FIRE)",
       "INVESTIGATION (FIRE)",
@@ -147,11 +193,15 @@ public class KSMiamiCountyAParser extends SmartAddressParser {
       "TRAFFIC STOP",
       "Traffic Stop",
       "UNWANTED SUBJECT",
+      "UTILITIES",
       "VEHICLE CHECK",
       "VEHICLE FIRE",
       "VEHICLE LOCKOUT",
-      "WARRANT"
-  });
+      "WARRANT",
+      "WATER/ICE RESCUE (FIRE)"
+  };
+  private static final CodeSet CALL_LIST = new CodeSet(CALL_LIST_BASE);
+  private static final ReverseCodeSet REV_CALL_LIST = new ReverseCodeSet(CALL_LIST_BASE);
 
   private static final String[] CITY_LIST = new String[] {
 
