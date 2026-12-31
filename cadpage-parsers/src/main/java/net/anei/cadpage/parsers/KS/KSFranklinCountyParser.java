@@ -10,6 +10,6 @@ public class KSFranklinCountyParser extends DispatchA72Parser {
 
   @Override
   public String getFilter() {
-    return "TPS_Service@tylertech.com,Tyler.Technologies@FranklinCoKs.org";
+    return "TPS_Service@tylertech.com,Tyler.Technologies@FranklinCoKs.org,Tyler.Technologies@FranklinCountyKS.gov";
   }
 }
