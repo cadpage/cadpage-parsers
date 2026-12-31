@@ -288,7 +288,7 @@ public class DispatchA1Parser extends FieldProgramParser {
     return "CALL " + super.getProgram();
   }
 
-  private static final Pattern GPS_PTN = Pattern.compile("//maps\\.google\\.com.*?q=loc:([-+]?\\d{2,3}\\.\\d{6,})\\+([-+]?\\d{2,3}\\.\\d{6,})");
+  private static final Pattern GPS_PTN = Pattern.compile("//maps\\.google\\.com.*?q=(?:loc:)?([-+]?\\d{2,3}\\.\\d{6,})[+, ]([-+]?\\d{2,3}\\.\\d{6,})");
   private class BaseGPS2Field extends GPSField {
     @Override
     public void parse(String field, Data data) {
