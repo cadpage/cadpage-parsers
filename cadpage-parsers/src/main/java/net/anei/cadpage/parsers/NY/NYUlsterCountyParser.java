@@ -15,7 +15,7 @@ public class NYUlsterCountyParser extends FieldProgramParser {
 
   @Override
   public String getFilter() {
-    return "dispatch@co.ulster.ny.us,777";
+    return "dispatch@co.ulster.ny.us,@ulstercountyny.gov,777";
   }
 
   @Override
