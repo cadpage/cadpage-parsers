@@ -63,7 +63,7 @@ public class DispatchC04Parser extends FieldProgramParser {
     if (name.equals("UNIT_TIMES")) return new SkipField("Unit Times", true);
     if (name.equals("X_PLACE")) return new BaseCrossPlaceField();
     if (name.equals("GPS")) return new GPSField("\\d+\\.\\d+, -\\d+\\.\\d+", true);
-    if (name.equals("PHONE")) return new PhoneField("\\d{9,10}", true);
+    if (name.equals("PHONE")) return new PhoneField("\\d{7,10}", true);
     if (name.equals("NAME")) return new BaseNameField();
     if (name.equals("TIMES")) return new BaseTimesField();
     return super.getField(name);
