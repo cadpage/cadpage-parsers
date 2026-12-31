@@ -18,7 +18,7 @@ public class NCAlexanderCountyParser extends DispatchOSSIParser {
           "FYI? ( UNIT ENROUTE ADDR CITY CALL " +
                "| CALL2/Z ADDR/Z CITY X+? ID? CODE? " +
                "| SRC? ADDR ( CALL CODE? | CALL/Z! ( END | CODE | X ) | PLACE CALL! CODE? ) X+? " +
-               ") INFO/N+");
+               ") INFO/N+? GPS1 GPS2 END");
     addRoadSuffixTerms("LP", "PARK", "PVT");
     removeWords("AVENUE", "BEND", "COVE");
     setupProtectedNames("B AND S");
@@ -27,6 +27,11 @@ public class NCAlexanderCountyParser extends DispatchOSSIParser {
   @Override
   public String getFilter() {
     return "CAD@alexandercountync.gov,6504224256";
+  }
+
+  @Override
+  public int getMapFlags() {
+    return MAP_FLG_PREFER_GPS;
   }
 
   private static final Pattern CITY_DIST_PTN = Pattern.compile("( [A-Z]{2,3})(DIST:)");
@@ -48,6 +53,8 @@ public class NCAlexanderCountyParser extends DispatchOSSIParser {
     return super.parseMsg(body, data);
   }
 
+  private static final Pattern GPS_PTN = Pattern.compile("[-+]?\\d{2}\\.\\d{6,}");
+
   @Override
   public Field getField(String name) {
     if (name.equals("CALL")) return new MyCallField();
@@ -56,6 +63,8 @@ public class NCAlexanderCountyParser extends DispatchOSSIParser {
     if (name.equals("ID")) return new IdField("\\d{10}");
     if (name.equals("CODE")) return new CodeField("\\d{1,2}[A-Z]\\d{1,2}[A-Za-z]?", true);
     if (name.equals("X")) return new MyCrossField();
+    if (name.equals("GPS1")) return new GPSField(1, GPS_PTN);
+    if (name.equals("GPS2")) return new GPSField(2, GPS_PTN);
     return super.getField(name);
   }
 
