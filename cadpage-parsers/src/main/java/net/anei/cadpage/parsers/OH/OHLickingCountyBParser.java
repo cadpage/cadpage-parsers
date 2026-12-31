@@ -36,6 +36,7 @@ public class OHLickingCountyBParser extends FieldProgramParser {
   }
 
   private static final Pattern ADDR_X_PTN = Pattern.compile("(.*?)\\((.*)\\)(.*)");
+  private static final Pattern EXTRA_CITY_PTN = Pattern.compile("([^,]*),[ A-Z]+( /.*)");
   private class MyAddressCityField extends AddressCityField {
     @Override
     public void parse(String field, Data data) {
@@ -46,6 +47,8 @@ public class OHLickingCountyBParser extends FieldProgramParser {
         data.strCross = match.group(2).trim();
         zip = match.group(3);
       }
+      match = EXTRA_CITY_PTN.matcher(field);
+      if (match.matches()) field = match.group(1) + match.group(2);
       super.parse(field, data);
       int pt = data.strCity.indexOf('#');
       if (pt >= 0) {
