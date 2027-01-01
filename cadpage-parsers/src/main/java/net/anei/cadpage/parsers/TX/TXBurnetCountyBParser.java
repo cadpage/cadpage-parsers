@@ -14,7 +14,7 @@ public class TXBurnetCountyBParser extends FieldProgramParser {
 
   public TXBurnetCountyBParser(String defCity, String defState) {
     super(defCity, defState,
-          "ID SRC CALL ADDR UNIT CH DATETIME INFO/N+ END");
+          "ID SRC CALL ADDR UNIT! CH DATETIME INFO/N+ END");
   }
 
   @Override
@@ -51,7 +51,7 @@ public class TXBurnetCountyBParser extends FieldProgramParser {
       for (String part : field.split(";")) {
         part = part.trim();
         if (data.strAddress.isEmpty()) {
-          parseAddress(part, data);
+          parseAddress(part.replace("  ", " & "), data);
         } else if (part.equals("BLK")) {
           data.strAddress = append(data.strAddress, " ", part);
         } else {
