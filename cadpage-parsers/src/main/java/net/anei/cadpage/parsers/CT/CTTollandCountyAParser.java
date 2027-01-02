@@ -39,7 +39,8 @@ public class CTTollandCountyAParser extends FieldProgramParser {
   private static final Pattern BAD_PTN = Pattern.compile("\\d{10} .*", Pattern.DOTALL);
 
   private static final Pattern MASTER1 = Pattern.compile("(.*?) Cross Street (?:(.*?) )?(?:(Station \\d+) )?(\\d\\d?/\\d\\d?/\\d{4}) (\\d\\d?:\\d\\d:\\d\\d(?: [AP]M)?)(?: (\\d{4}-\\d{8}\\b.*?))?(?: Priority (\\S+))?");
-  private static final Pattern TRAIL_UNIT_PTN = Pattern.compile("(.*?) ((?:(?:[A-Z]+\\d+|\\d+[A-Z]+\\d*|DFD|MHMB|NVAC|RGH|Lifeflight|Lifestar|Sta\\d+|Willimantic)(?:-RIT)?\\b,?)+)");
+  private static final Pattern TRAIL_UNIT_PTN = Pattern.compile("(.*?) ((?:Sta\\d+|[A-Z]+\\d+|[A-Z]{1,3}FD|\\d+OT|NHL)(?:,\\S+)?)");
+//  private static final Pattern TRAIL_UNIT_PTN = Pattern.compile("(.*?) ((?:(?:(?:[A-Z]{1,4}-)?[A-Z]+\\d+|\\d+[A-Z]+\\d*|DFD|MHMB|NVAC|RGH|Lifeflight|Lifestar|Sta\\d+\\+?|Columbia|Manchester|Willimantic|YANTIC)(?:-RIT)?,?)+)");
   private static final Pattern TRAIL_CH_PTN = Pattern.compile("(.*?)[-/ ]*\\b(\\d\\d\\.\\d\\d(?:[-/., ]+(?:(?:[A-Z]+ )?F/?G|VFG|TAC[- ]*\\S+))?)\\b *(.*)");
   private static final DateFormat TIME_FMT = new SimpleDateFormat("hh:mm:ss aa");
 
